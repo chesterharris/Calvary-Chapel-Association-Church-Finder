@@ -19,6 +19,9 @@
 	"triggers": {
 		"crons": ["*/2 * * * *"]
 	},
+	"rules": [
+		{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }
+	],
 	"limits": {
 		"subrequests": 10000
 	},

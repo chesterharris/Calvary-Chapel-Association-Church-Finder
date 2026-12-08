@@ -46,6 +46,8 @@ import {
 // Activity section (pure rules + view builder; KV reads/writes stay here).
 // See live-stream-detection-notes.md, "Weekly stats".
 import { nextWeekdayRecords, buildWeekdayViews, pacificParts } from './weekday-stats.js';
+import { planWeeklyReport } from './weekly-report.js';
+import { svgToPng } from './png.js';
 import {
   sanitizeUsage, usageIsEmpty, addUsage, addHealth, updateVisitRecord, buildWeekSnapshot,
   putSnapshot, weeksToBuild, weekStartOf, addDays as addIsoDays
@@ -7445,6 +7447,228 @@ async function handleWeeklySnapshots(request, env) {
   return jsonResponse({ snapshots: snapshots, record: record });
 }
 
+// ---------------------------------------------------------------------------
+// Weekly email (see Weekly-Report.md, src/weekly-report.js, src/png.js)
+//
+// Sent from the existing 2-minute cycle: the first cycle after 7:00 AM
+// Pacific on a Monday (the check is a clock comparison, so daylight saving
+// takes care of itself and no extra cron entry is needed). If sending fails
+// it is retried every 10 minutes until noon. The status record stops it from
+// ever sending the same week twice.
+// ---------------------------------------------------------------------------
+const WEEKLY_REPORT_STATUS_KV_KEY = 'weekly-report-status';
+const WEEKLY_REPORT_SITE_URL = 'https://cca-finder.calvary.workers.dev/';
+const WEEKLY_REPORT_START_MIN = 7 * 60;   // 7:00 AM Pacific
+const WEEKLY_REPORT_END_MIN = 12 * 60;    // stop retrying at noon
+const WEEKLY_REPORT_RETRY_MS = 10 * 60 * 1000;
+
+// One "is this station answering right now" check, same 5 s limit the radio
+// list uses. Returns null when fine, or a short error string.
+async function radioStationProblem(station) {
+  let timer;
+  const timeout = new Promise(function(resolve, reject) {
+    timer = setTimeout(function() { reject(new Error('timed out')); }, RADIO_STATION_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([fetchStationNowPlaying(station), timeout]);
+    return null;
+  } catch (err) {
+    return String((err && err.message) || err).slice(0, 120);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Stations that fail twice in a row, a few seconds apart (one bad moment is
+// not worth an alert).
+async function findFailingRadioStations() {
+  const first = await Promise.all(RADIO_STATIONS.map(async function(st) {
+    return { station: st, error: await radioStationProblem(st) };
+  }));
+  const suspects = first.filter(function(r) { return r.error; });
+  if (!suspects.length) return [];
+  await new Promise(function(resolve) { setTimeout(resolve, 3000); });
+  const second = await Promise.all(suspects.map(async function(r) {
+    return { station: r.station, error: await radioStationProblem(r.station) };
+  }));
+  return second.filter(function(r) { return r.error; }).map(function(r) {
+    return { displayName: r.station.displayName, error: r.error };
+  });
+}
+
+// Gathers everything the report needs. Throws if last week has no snapshot.
+async function gatherWeeklyReportInput(env, nowMs, isTest) {
+  const built = await ensureWeeklySnapshots(env, nowMs, {});
+  const snapshots = built.snapshots;
+  const lastWeek = addIsoDays(weekStartOf(pacificDateString(nowMs)), -7);
+  const week = snapshots[lastWeek];
+  if (!week) throw new Error('No snapshot exists for the week starting ' + lastWeek + '.');
+  const prior = snapshots[addIsoDays(lastWeek, -7)] || null;
+  const history = Object.keys(snapshots).sort().filter(function(k) { return k <= lastWeek; }).map(function(k) { return snapshots[k]; });
+
+  const [alerts, radioFailing, fvStore, statsRaw, churches] = await Promise.all([
+    computeLinkAlerts(env).catch(function() { return null; }),
+    findFailingRadioStations().catch(function() { return []; }),
+    loadFeaturedVideoStore(env).catch(function() { return null; }),
+    env.CHURCHES_KV.get(LIVE_STREAM_STATS_KV_KEY),
+    loadChurches(env)
+  ]);
+
+  let featured = null;
+  if (fvStore) {
+    try {
+      const today = featuredToday();
+      const view = buildFeaturedAdminView(fvStore, today);
+      const showing = view.entries.filter(function(e) { return e.status === 'showing'; })[0];
+      const queuedAfter = view.entries.filter(function(e) { return e.status !== 'showing'; });
+      if (!showing && !queuedAfter.length) featured = { kind: 'empty' };
+      else if (showing && !queuedAfter.length && showing.daysLeft !== null && showing.daysLeft <= 7) {
+        featured = { kind: 'ending', daysLeft: showing.daysLeft, offlineDate: showing.offlineDate };
+      }
+    } catch (err) { featured = null; }
+  }
+
+  let allTimePeak = null;
+  try { allTimePeak = statsRaw ? (JSON.parse(statsRaw).allTimePeak || null) : null; } catch (err) { allTimePeak = null; }
+
+  const churchNames = {};
+  churches.forEach(function(c) { churchNames[c.id] = cleanChurchDisplayName(c.name); });
+  const stationNames = {};
+  RADIO_STATIONS.forEach(function(st) { stationNames[st.id] = st.displayName; });
+
+  return {
+    week: week, prior: prior, history: history,
+    alerts: alerts, radioFailing: radioFailing, featured: featured, allTimePeak: allTimePeak,
+    churchNames: churchNames, stationNames: stationNames,
+    allStationIds: RADIO_STATIONS.map(function(st) { return st.id; }),
+    siteUrl: WEEKLY_REPORT_SITE_URL, now: nowMs, isTest: !!isTest
+  };
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(bin);
+}
+
+// Draws each chart; a chart that fails to draw is simply left out (the email
+// then shows a short note in its place).
+async function renderReportCharts(charts) {
+  const out = {};
+  const names = Object.keys(charts);
+  await Promise.all(names.map(async function(name) {
+    try { out[name] = await svgToPng(charts[name], 2); }
+    catch (err) { console.error('Chart failed to draw: ' + name, err && err.message); }
+  }));
+  return out;
+}
+
+// mode 'cid' -> images attached to the email; 'data' -> embedded in the
+// page (for the admin preview).
+async function buildWeeklyReport(env, nowMs, isTest, mode) {
+  const input = await gatherWeeklyReportInput(env, nowMs, isTest);
+  const plan = planWeeklyReport(input);
+  const pngs = await renderReportCharts(plan.charts);
+  const images = {};
+  Object.keys(pngs).forEach(function(name) {
+    images[name] = mode === 'cid' ? 'cid:' + name : 'data:image/png;base64,' + bytesToBase64(pngs[name]);
+  });
+  const doc = plan.build(images);
+  return {
+    subject: plan.subject, html: doc.html, text: doc.text, pngs: pngs,
+    weekStart: input.week.weekStart, chartsDrawn: Object.keys(pngs).length, chartsPlanned: Object.keys(plan.charts).length
+  };
+}
+
+async function sendWeeklyReport(env, nowMs, isTest) {
+  if (!env.RESEND_API_KEY || !env.ADMIN_EMAIL) throw new Error('Email is not configured (missing RESEND_API_KEY or ADMIN_EMAIL).');
+  const rep = await buildWeeklyReport(env, nowMs, isTest, 'cid');
+  const attachments = Object.keys(rep.pngs).map(function(name) {
+    return { filename: name + '.png', content: bytesToBase64(rep.pngs[name]), content_type: 'image/png', content_id: name };
+  });
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: 'CCA Finder Weekly <onboarding@resend.dev>',
+      to: env.ADMIN_EMAIL,
+      subject: rep.subject,
+      html: rep.html,
+      text: rep.text,
+      attachments: attachments
+    })
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error('Resend refused the email (' + res.status + '): ' + body.slice(0, 200));
+  }
+  return { weekStart: rep.weekStart, chartsDrawn: rep.chartsDrawn, chartsPlanned: rep.chartsPlanned, htmlBytes: rep.html.length };
+}
+
+async function readWeeklyReportStatus(env) {
+  return readVisitsJson(env, WEEKLY_REPORT_STATUS_KV_KEY);
+}
+
+// Called every live-check cycle. Does real work only on Monday between
+// 7:00 AM and noon Pacific, and only when last week's report has not gone
+// out yet and the last attempt was 10+ minutes ago.
+async function maybeSendWeeklyReport(env, nowMs) {
+  const pp = pacificParts(nowMs);
+  if (pp.weekday !== 1 || pp.minutes < WEEKLY_REPORT_START_MIN || pp.minutes >= WEEKLY_REPORT_END_MIN) return;
+  const target = addIsoDays(weekStartOf(pp.date), -7);
+  const status = await readWeeklyReportStatus(env);
+  if (status.lastSentWeek === target) return;
+  if (status.lastAttemptAt && nowMs - Date.parse(status.lastAttemptAt) < WEEKLY_REPORT_RETRY_MS) return;
+  status.lastAttemptAt = new Date(nowMs).toISOString();
+  status.attemptWeek = target;
+  await env.CHURCHES_KV.put(WEEKLY_REPORT_STATUS_KV_KEY, JSON.stringify(status));
+  try {
+    const result = await sendWeeklyReport(env, nowMs, false);
+    status.lastSentWeek = target;
+    status.lastSentAt = new Date().toISOString();
+    status.lastError = null;
+    status.lastResult = result;
+  } catch (err) {
+    status.lastError = { message: String((err && err.message) || err).slice(0, 300), at: new Date().toISOString(), week: target };
+    console.error('Weekly report failed:', err && err.message);
+  }
+  await env.CHURCHES_KV.put(WEEKLY_REPORT_STATUS_KV_KEY, JSON.stringify(status));
+}
+
+// GET /api/admin/weekly-report/status | /preview, POST /send-test (admin only)
+async function handleWeeklyReportAdmin(request, env, path) {
+  if (!(await isAdminRequest(request, env))) return jsonResponse({ error: 'Unauthorized' }, 401);
+  if (path === 'status' && request.method === 'GET') {
+    const status = await readWeeklyReportStatus(env);
+    const pp = pacificParts(Date.now());
+    let nextMonday = weekStartOf(pp.date);
+    if (!(pp.weekday === 1 && pp.minutes < WEEKLY_REPORT_START_MIN)) nextMonday = addIsoDays(nextMonday, 7);
+    return jsonResponse({
+      lastSentWeek: status.lastSentWeek || null, lastSentAt: status.lastSentAt || null,
+      lastAttemptAt: status.lastAttemptAt || null, lastError: status.lastError || null,
+      lastResult: status.lastResult || null, nextSendDate: nextMonday
+    });
+  }
+  if (path === 'preview' && request.method === 'GET') {
+    try {
+      const rep = await buildWeeklyReport(env, Date.now(), true, 'data');
+      return new Response(rep.html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    } catch (err) {
+      return jsonResponse({ error: String((err && err.message) || err) }, 500);
+    }
+  }
+  if (path === 'send-test' && request.method === 'POST') {
+    try {
+      const result = await sendWeeklyReport(env, Date.now(), true);
+      return jsonResponse({ ok: true, result: result });
+    } catch (err) {
+      return jsonResponse({ ok: false, error: String((err && err.message) || err) }, 500);
+    }
+  }
+  return jsonResponse({ error: 'Not found' }, 404);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -7456,6 +7680,9 @@ export default {
     }
     if (url.pathname === '/api/hit') {
       return handleVisitHit(request, env, ctx);
+    }
+    if (url.pathname.indexOf('/api/admin/weekly-report/') === 0) {
+      return handleWeeklyReportAdmin(request, env, url.pathname.slice('/api/admin/weekly-report/'.length));
     }
     if (url.pathname === '/api/admin/weekly-snapshots' && request.method === 'GET') {
       return handleWeeklySnapshots(request, env);
@@ -7594,6 +7821,13 @@ export default {
           // opaque Cloudflare status again, but that's the same as
           // before this change, not worse.
         }
+      }
+      // Weekly email (Mondays 7:00 AM Pacific). Own try/catch: a problem
+      // here must never affect the live check above.
+      try {
+        await maybeSendWeeklyReport(env, Date.now());
+      } catch (err) {
+        console.error('Weekly report check failed:', err && err.message);
       }
     })());
   }

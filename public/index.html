@@ -1964,6 +1964,9 @@
   }
   .live-debug-regions summary { cursor: pointer; opacity: 0.85; }
   .live-debug-regions-body { padding: 4px 0 2px 0; line-height: 1.6; }
+  .live-debug-weekly-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 0 6px 0; }
+  .live-debug-weekly-actions .btn { text-decoration: none; background: transparent; color: var(--evergreen); border-color: var(--evergreen); display: inline-block; }
+  .live-debug-weekly-actions .btn[disabled] { opacity: 0.5; cursor: default; }
   .live-debug-regions-body .lr-row { display: flex; justify-content: space-between; max-width: 260px; }
   .live-debug-visitors .lv-sep { opacity: 0.35; }
   .live-debug-visitors .lv-num { font-weight: 700; }
@@ -4655,6 +4658,14 @@
     <summary>Where visitors are from (past 7 days)</summary>
     <div id="liveDebugRegionsBody" class="live-debug-regions-body">No visits recorded yet.</div>
   </details>
+  <details id="liveDebugWeekly" class="live-debug-regions">
+    <summary>Weekly email (Mondays, 7:00 AM Pacific)</summary>
+    <div id="liveDebugWeeklyBody" class="live-debug-regions-body">Loading...</div>
+    <div class="live-debug-weekly-actions">
+      <a id="liveDebugWeeklyPreview" class="btn" href="/api/admin/weekly-report/preview" target="_blank" rel="noopener">Preview</a>
+      <button id="liveDebugWeeklyTest" type="button" class="btn">Send test email</button>
+    </div>
+  </details>
   <div class="live-debug-toolbar">
     <div class="live-debug-toolbar-status">
       <span id="liveDebugStatusDot" class="live-debug-status-dot"></span>
@@ -6830,7 +6841,55 @@
       liveDebugVisitorsEl.textContent = 'Visitors: unavailable (' + err.message + ')';
     }
   }
+  // Weekly email status (Mondays 7:00 AM Pacific): when it last went out,
+  // when the next one is due, and the last problem if sending failed.
+  const liveDebugWeeklyBodyEl = document.getElementById('liveDebugWeeklyBody');
+  const liveDebugWeeklyTestBtn = document.getElementById('liveDebugWeeklyTest');
+  function weeklyShortDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso || '';
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+  function weeklyStamp(iso) {
+    try { return new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }) + ' Pacific'; }
+    catch (e) { return iso; }
+  }
+  async function loadWeeklyEmailStatus() {
+    try {
+      const res = await fetch('/api/admin/weekly-report/status', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) throw new Error('status ' + res.status);
+      const d = await res.json();
+      const lines = [];
+      lines.push(d.lastSentAt
+        ? 'Last sent: ' + escapeHtmlDebug(weeklyStamp(d.lastSentAt)) + ' (week of ' + escapeHtmlDebug(weeklyShortDate(d.lastSentWeek)) + ')'
+        : 'Not sent yet.');
+      lines.push('Next one: Monday ' + escapeHtmlDebug(weeklyShortDate(d.nextSendDate)) + ' at 7:00 AM Pacific');
+      if (d.lastError) lines.push('<span style="color:#c1562f">Last problem: ' + escapeHtmlDebug(d.lastError.message) + ' (' + escapeHtmlDebug(weeklyStamp(d.lastError.at)) + ')</span>');
+      liveDebugWeeklyBodyEl.innerHTML = lines.join('<br>');
+    } catch (err) {
+      liveDebugWeeklyBodyEl.textContent = 'Weekly email status unavailable (' + err.message + ')';
+    }
+  }
+  if (liveDebugWeeklyTestBtn) {
+    liveDebugWeeklyTestBtn.addEventListener('click', async function() {
+      liveDebugWeeklyTestBtn.disabled = true;
+      const original = liveDebugWeeklyTestBtn.textContent;
+      liveDebugWeeklyTestBtn.textContent = 'Sending...';
+      try {
+        const res = await fetch('/api/admin/weekly-report/send-test', { method: 'POST', credentials: 'include' });
+        const d = await res.json().catch(function() { return {}; });
+        liveDebugWeeklyBodyEl.innerHTML = res.ok && d.ok
+          ? 'Test email sent. Check your inbox (and spam the first time).'
+          : '<span style="color:#c1562f">Test email failed: ' + escapeHtmlDebug(d.error || ('status ' + res.status)) + '</span>';
+      } catch (err) {
+        liveDebugWeeklyBodyEl.innerHTML = '<span style="color:#c1562f">Test email failed: ' + escapeHtmlDebug(err.message) + '</span>';
+      }
+      liveDebugWeeklyTestBtn.textContent = original;
+      liveDebugWeeklyTestBtn.disabled = false;
+    });
+  }
   function startVisitorStatsRefresh() {
+    loadWeeklyEmailStatus();
     loadVisitorStats();
     if (liveDebugVisitorsTimer) clearInterval(liveDebugVisitorsTimer);
     liveDebugVisitorsTimer = setInterval(loadVisitorStats, 60000);
