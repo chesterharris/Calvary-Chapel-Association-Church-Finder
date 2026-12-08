@@ -7807,6 +7807,8 @@
     // first-ever call depends on the container already being visible at
     // that point (see the comment on createLightboxPlayer above).
     document.getElementById('videoLightboxOverlay').style.display = 'flex';
+    // Anonymous open tally for the weekly report (church id only; banner opens have no church).
+    try { if (churchId && window.ccaCount) window.ccaCount('o', churchId); } catch (e) {}
     // Set (or cleared) on every open, so a previous church's name can never
     // linger on a video that has no church attached.
     const lightboxTitleEl = document.getElementById('videoLightboxTitle');
@@ -11168,6 +11170,8 @@
     // counts down independent of which station is currently playing), so
     // the new one should always start at full volume regardless.
     radioAudio.volume = 1;
+    // Anonymous play tally for the weekly report (station id only, no visitor info).
+    try { if (station.id && window.ccaCount) window.ccaCount('r', station.id); } catch (e) {}
     radioAudio.src = station.streamUrl;
     radioAudio.play().catch(function() {
       // Autoplay can be blocked by the browser - the play/pause button still
@@ -13136,8 +13140,30 @@
     }
     return out;
   }
+  // Anonymous tallies (radio plays per station, live video opens per church). They ride along on the
+  // next visit ping (no extra requests while the page is open); one last flush goes out when the page
+  // is hidden or closed. Only turned on for counted visitors - admins and ?notrack=1 never send.
+  window.ccaCount = function () {};
+  function isHomeScreenApp() {
+    try {
+      return navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    } catch (e) { return false; }
+  }
   function startVisitPings() {
     var sid, lastSent = 0, lastSeen = 0, SESSION_GAP_MS = 30 * 60 * 1000;
+    var pending = { r: {}, o: {} }, pendingCount = 0;
+    window.ccaCount = function (kind, id) {
+      if ((kind !== 'r' && kind !== 'o') || !id) return;
+      id = String(id);
+      pending[kind][id] = (pending[kind][id] || 0) + 1;
+      if (++pendingCount > 200) { pending = { r: {}, o: {} }; pendingCount = 0; } // runaway guard
+    };
+    function takePending() {
+      if (!pendingCount) return null;
+      var out = pending;
+      pending = { r: {}, o: {} }; pendingCount = 0;
+      return out;
+    }
     try {
       sid = sessionStorage.getItem('ccaVisitSid');
       if (!sid) { sid = randomSid(); sessionStorage.setItem('ccaVisitSid', sid); }
@@ -13151,9 +13177,12 @@
       lastSeen = lastSent;
       try { sessionStorage.setItem('ccaVisitLast', String(lastSeen)); } catch (e) {}
       try {
+        var payload = { sid: sid, kind: kind, app: isHomeScreenApp() ? 1 : 0 };
+        var tally = takePending();
+        if (tally) payload.c = tally;
         fetch('/api/hit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sid: sid, kind: kind }), keepalive: true, credentials: 'omit'
+          body: JSON.stringify(payload), keepalive: true, credentials: 'omit'
         }).catch(function () {});
       } catch (e) {}
     }
@@ -13161,7 +13190,9 @@
     setInterval(function () { if (document.visibilityState === 'visible') send(nextKind()); }, 60000);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible' && Date.now() - lastSent > 30000) send(nextKind());
+      else if (document.visibilityState === 'hidden' && pendingCount) send('ping'); // last flush of any tallies
     });
+    window.addEventListener('pagehide', function () { if (pendingCount) send('ping'); });
   }
   window.ccaStartAnalytics = function (isAdmin) {
     if (started) return;

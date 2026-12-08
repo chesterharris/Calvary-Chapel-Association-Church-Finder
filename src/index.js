@@ -45,7 +45,11 @@ import {
 // Sunday / Wednesday weekly stats for the Live Now pane's Live Stream
 // Activity section (pure rules + view builder; KV reads/writes stay here).
 // See live-stream-detection-notes.md, "Weekly stats".
-import { nextWeekdayRecords, buildWeekdayViews } from './weekday-stats.js';
+import { nextWeekdayRecords, buildWeekdayViews, pacificParts } from './weekday-stats.js';
+import {
+  sanitizeUsage, usageIsEmpty, addUsage, addHealth, updateVisitRecord, buildWeekSnapshot,
+  putSnapshot, weeksToBuild, weekStartOf, addDays as addIsoDays
+} from './weekly-data.js';
 // Tolerant reader for YouTube's "watching now" number (see that file).
 import { extractConcurrentViewers } from './youtube-viewers.js';
 
@@ -3003,10 +3007,31 @@ async function checkAllChurchesLive(env) {
       allTimePeak = { count: sampleCount, viewers: sampleViewers, t: sampleTimestamp };
     }
 
+    // Per-day live-check health tally for the weekly email. It rides inside
+    // this record (already written every cycle), so it costs no extra write.
+    const statsHealth = addHealth(statsPrevious.health, pacificDateString(Date.now()), {
+      checked: actuallyCheckedCount,
+      total: checkList.length,
+      limitHit: hitSubrequestLimit,
+      errors: erroredCount
+    });
+
     await env.CHURCHES_KV.put(LIVE_STREAM_STATS_KV_KEY, JSON.stringify({
       samples: statsSamples,
-      allTimePeak: allTimePeak
+      allTimePeak: allTimePeak,
+      health: statsHealth
     }));
+
+    // Weekly summary data (see Weekly-Report.md): once the Pacific week has
+    // closed (Monday 12:00-3:00 AM), store that week's snapshot while the
+    // 7-day sample history still covers all of it. Outside that window this
+    // costs nothing (a clock check only). Own try/catch - never fails the
+    // live check.
+    try {
+      await maybeTakeWeeklySnapshot(env, Date.now(), statsSamples, statsHealth);
+    } catch (err) {
+      console.error('Weekly snapshot failed (live check unaffected):', err);
+    }
 
     // Sunday / Wednesday weekly stats (see LIVE_STREAM_WEEKDAY_KV_KEY).
     // Own try/catch on purpose - a side feature that must never be able to
@@ -7143,6 +7168,9 @@ async function handleFeedback(request, env) {
     });
   }
 
+  // Anonymous count of messages received, for the weekly email (no content kept).
+  try { await bumpUsage(env, pacificDateString(Date.now()), { fb: 1 }); } catch (err) { /* never block the visitor */ }
+
   return new Response(JSON.stringify({ success: true }), {
     headers: { 'Content-Type': 'application/json' }
   });
@@ -7179,7 +7207,7 @@ async function readVisitsJson(env, key) {
   }
 }
 
-async function recordVisitHit(env, sid, wantsNewVisit, regionKey) {
+async function recordVisitHit(env, sid, wantsNewVisit, regionKey, usage) {
   const now = Date.now();
 
   const active = await readVisitsJson(env, VISITS_ACTIVE_KV_KEY);
@@ -7215,6 +7243,15 @@ async function recordVisitHit(env, sid, wantsNewVisit, regionKey) {
     regionDates.slice(0, Math.max(0, regionDates.length - VISITS_KEEP_DAYS)).forEach(function(d) { delete regions[d]; });
     await env.CHURCHES_KV.put(VISITS_REGIONS_KV_KEY, JSON.stringify(regions));
   }
+
+  // Anonymous tallies that rode along on this ping (radio plays per station,
+  // live video opens per church) and "this visit came from the home-screen
+  // app" (counted once, on the first ping of a new visit). Only touches KV
+  // when there is something to add - no extra requests from the browser.
+  if (usage) {
+    const delta = { r: usage.r, o: usage.o, app: (wantsNewVisit && !alreadySeen && usage.app) ? 1 : 0 };
+    if (!usageIsEmpty(delta)) await bumpUsage(env, pacificDateString(now), delta);
+  }
 }
 
 // "US-CA" / "CA-ON" for the United States and Canada (state / province), just the
@@ -7238,7 +7275,7 @@ async function handleVisitHit(request, env, ctx) {
   const ua = request.headers.get('User-Agent') || '';
   if (/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(ua)) return done;
   ctx.waitUntil(
-    recordVisitHit(env, sid, body.kind === 'visit', visitRegionKey(request)).catch(function(err) {
+    recordVisitHit(env, sid, body.kind === 'visit', visitRegionKey(request), sanitizeUsage(body, RADIO_STATIONS.map(function(st) { return st.id; }))).catch(function(err) {
       console.error('visit hit failed', err && err.message);
     })
   );
@@ -7282,6 +7319,132 @@ async function handleGetVisitorStats(request, env) {
   return jsonResponse({ current: current, today: todayCount, last7: last7, days: days, regions: regions.slice(0, 8), regionsTotal: regions.length });
 }
 
+// ---------------------------------------------------------------------------
+// Weekly summary data (see Weekly-Report.md and src/weekly-data.js)
+// ---------------------------------------------------------------------------
+const USAGE_DAILY_KV_KEY = 'usage-daily';
+const WEEKLY_SNAPSHOTS_KV_KEY = 'weekly-snapshots';
+const VISIT_RECORD_KV_KEY = 'visits-record';
+const WEEKLY_CHURCH_IDS_KV_KEY = 'weekly-church-ids';
+
+async function bumpUsage(env, date, delta) {
+  const current = await readVisitsJson(env, USAGE_DAILY_KV_KEY);
+  await env.CHURCHES_KV.put(USAGE_DAILY_KV_KEY, JSON.stringify(addUsage(current, date, delta)));
+}
+
+// Builds (and stores) the snapshot of the last finished Pacific week, plus
+// any earlier weeks (up to 4) whose daily visit totals still exist so the
+// trend line has points from day one. `opts.force` rebuilds the last
+// finished week even if it exists; `opts.samples` / `opts.health` let the
+// live cycle hand over what it already has in memory.
+async function ensureWeeklySnapshots(env, nowMs, opts) {
+  opts = opts || {};
+  const today = pacificDateString(nowMs);
+  const lastFinished = addIsoDays(weekStartOf(today), -7);
+  const [snapshots, daily, regions, usage, statsRaw, recordRaw, churches] = await Promise.all([
+    readVisitsJson(env, WEEKLY_SNAPSHOTS_KV_KEY),
+    readVisitsJson(env, VISITS_DAILY_KV_KEY),
+    readVisitsJson(env, VISITS_REGIONS_KV_KEY),
+    readVisitsJson(env, USAGE_DAILY_KV_KEY),
+    env.CHURCHES_KV.get(LIVE_STREAM_STATS_KV_KEY),
+    env.CHURCHES_KV.get(VISIT_RECORD_KV_KEY),
+    loadChurches(env)
+  ]);
+  let samples = opts.samples || null;
+  let health = opts.health || null;
+  if (!samples || !health) {
+    let stats = null;
+    try { stats = statsRaw ? JSON.parse(statsRaw) : null; } catch (err) { stats = null; }
+    if (!samples) samples = stats && Array.isArray(stats.samples) ? stats.samples : null;
+    if (!health) health = stats && stats.health ? stats.health : null;
+  }
+  let record = null;
+  try { record = recordRaw ? JSON.parse(recordRaw) : null; } catch (err) { record = null; }
+
+  const weeks = weeksToBuild(today, snapshots, daily, 4);
+  if (opts.force && weeks.indexOf(lastFinished) === -1) weeks.push(lastFinished);
+  weeks.sort(); // oldest first
+
+  // Church counts are "as of now", so they only belong on the newest week.
+  const ids = churches.map(function(c) { return c.id; }).filter(function(id) { return typeof id === 'number'; });
+  const withYoutube = churches.filter(function(c) { return c && c.livestreamsEnabled && c.youtubeUrl; }).length;
+  let churchInfo = { count: churches.length, withYoutube: withYoutube, added: null, removed: null };
+  const prevIdsRaw = await env.CHURCHES_KV.get(WEEKLY_CHURCH_IDS_KV_KEY);
+  let prevIds = null;
+  try { prevIds = prevIdsRaw ? JSON.parse(prevIdsRaw) : null; } catch (err) { prevIds = null; }
+  if (prevIds && Array.isArray(prevIds.ids) && prevIds.weekStart !== lastFinished) {
+    const was = {}; prevIds.ids.forEach(function(id) { was[id] = true; });
+    const now = {}; ids.forEach(function(id) { now[id] = true; });
+    churchInfo.added = ids.filter(function(id) { return !was[id]; }).length;
+    churchInfo.removed = prevIds.ids.filter(function(id) { return !now[id]; }).length;
+  }
+
+  const built = [];
+  weeks.forEach(function(ws) {
+    const isNewest = ws === lastFinished;
+    const snap = buildWeekSnapshot({
+      weekStart: ws,
+      builtAt: new Date(nowMs).toISOString(),
+      samples: samples,
+      visitsDaily: daily,
+      visitsRegions: regions,
+      usageDaily: usage,
+      health: health,
+      churches: isNewest ? churchInfo : null
+    });
+    putSnapshot(snapshots, snap);
+    built.push(ws);
+  });
+
+  // All-time record day (never trimmed) - checked against every stored day
+  // up to the end of the last finished week.
+  const rec = updateVisitRecord(record, daily, regions, addIsoDays(lastFinished, 6));
+  if (rec.changed) await env.CHURCHES_KV.put(VISIT_RECORD_KV_KEY, JSON.stringify(rec.record));
+  const latest = snapshots[lastFinished];
+  if (latest && rec.record) {
+    latest.record = {
+      count: rec.record.count,
+      date: rec.record.date,
+      regions: rec.record.regions || [],
+      newThisWeek: rec.record.date >= lastFinished && rec.record.date <= addIsoDays(lastFinished, 6)
+    };
+  }
+
+  if (built.length) {
+    await env.CHURCHES_KV.put(WEEKLY_SNAPSHOTS_KV_KEY, JSON.stringify(snapshots));
+    if (weeks.indexOf(lastFinished) !== -1) {
+      await env.CHURCHES_KV.put(WEEKLY_CHURCH_IDS_KV_KEY, JSON.stringify({ weekStart: lastFinished, ids: ids }));
+    }
+  }
+  return { built: built, snapshots: snapshots, record: rec.record };
+}
+
+// Called every live-check cycle; does real work only on Monday 12:00-3:00 AM
+// Pacific, and only if last week's snapshot does not exist yet.
+async function maybeTakeWeeklySnapshot(env, nowMs, samples, health) {
+  const pp = pacificParts(nowMs);
+  if (pp.weekday !== 1 || pp.minutes >= 180) return;
+  const snapshots = await readVisitsJson(env, WEEKLY_SNAPSHOTS_KV_KEY);
+  if (snapshots[addIsoDays(weekStartOf(pp.date), -7)]) return;
+  await ensureWeeklySnapshots(env, nowMs, { samples: samples, health: health });
+}
+
+// GET /api/admin/weekly-snapshots[?build=1]  (admin only) - what has been
+// stored for the weekly email; build=1 rebuilds last week's snapshot now.
+async function handleWeeklySnapshots(request, env) {
+  if (!(await isAdminRequest(request, env))) return jsonResponse({ error: 'Unauthorized' }, 401);
+  const url = new URL(request.url);
+  if (url.searchParams.get('build') === '1') {
+    const out = await ensureWeeklySnapshots(env, Date.now(), { force: true });
+    return jsonResponse({ built: out.built, snapshots: out.snapshots, record: out.record });
+  }
+  const snapshots = await readVisitsJson(env, WEEKLY_SNAPSHOTS_KV_KEY);
+  const recordRaw = await env.CHURCHES_KV.get(VISIT_RECORD_KV_KEY);
+  let record = null;
+  try { record = recordRaw ? JSON.parse(recordRaw) : null; } catch (err) { record = null; }
+  return jsonResponse({ snapshots: snapshots, record: record });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -7293,6 +7456,9 @@ export default {
     }
     if (url.pathname === '/api/hit') {
       return handleVisitHit(request, env, ctx);
+    }
+    if (url.pathname === '/api/admin/weekly-snapshots' && request.method === 'GET') {
+      return handleWeeklySnapshots(request, env);
     }
     if (url.pathname === '/api/admin/visitor-stats' && request.method === 'GET') {
       return handleGetVisitorStats(request, env);
