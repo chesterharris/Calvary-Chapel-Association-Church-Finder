@@ -12740,6 +12740,89 @@
     if (manageFvBtn) manageFvBtn.style.display = 'none';
   }
 
+  // ---- Signed-out detection (admin only) ----
+  //
+  // The admin sign-in lasts 7 days, but a tab can sit open longer than that,
+  // and the page only checked who you were when it first loaded - so it kept
+  // showing the admin screens while the server was already refusing every
+  // save. Now: (1) any admin request the server answers with 401 triggers a
+  // re-check, (2) the page re-checks every 5 minutes and whenever the tab
+  // comes back into view, and (3) if the server says you are no longer the
+  // admin, the admin screens switch off and a red bar says so. Nothing is
+  // reloaded for you, so text you were typing in a form is not lost.
+  const ADMIN_SESSION_CHECK_MS = 5 * 60 * 1000;
+  let adminSessionWatchStarted = false;
+  let adminSessionCheckInFlight = false;
+  let adminSessionLastCheckAt = 0;
+
+  function showAdminExpiredBanner() {
+    if (document.getElementById('adminExpiredBanner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'adminExpiredBanner';
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100000;background:#c1562f;color:#fff;padding:10px 14px;font:600 14px/1.35 \'Helvetica Neue\',Arial,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+    const msg = document.createElement('span');
+    msg.textContent = 'Your admin sign-in has expired, so changes will not save. Reload the page and sign in again.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Reload page';
+    btn.style.cssText = 'margin-left:12px;padding:5px 12px;border:1px solid #fff;border-radius:3px;background:#fff;color:#c1562f;font:700 13px \'Helvetica Neue\',Arial,sans-serif;cursor:pointer';
+    btn.addEventListener('click', function() { location.reload(); });
+    bar.appendChild(msg);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+  }
+
+  // Asks the server who this browser is. Only a clear "not admin" answer
+  // counts; if the check itself fails (offline, hiccup) nothing changes.
+  async function checkAdminSession() {
+    if (!window.isAdmin || adminSessionCheckInFlight) return;
+    adminSessionCheckInFlight = true;
+    adminSessionLastCheckAt = Date.now();
+    let stillAdmin = true;
+    try {
+      const res = await fetch('/api/whoami', { credentials: 'include', cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        stillAdmin = !!(data && data.isAdmin);
+      }
+    } catch (err) {
+      stillAdmin = true;
+    } finally {
+      adminSessionCheckInFlight = false;
+    }
+    if (stillAdmin) return;
+    window.isAdmin = false;
+    setAdminUiState(false);
+    applyContentGating(false);
+    showAdminExpiredBanner();
+  }
+
+  function startAdminSessionWatch() {
+    if (adminSessionWatchStarted) return;
+    adminSessionWatchStarted = true;
+    // Any admin request refused with 401 -> re-check straight away.
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function(input, init) {
+      return nativeFetch(input, init).then(function(res) {
+        try {
+          if (res.status === 401 && window.isAdmin) {
+            const u = new URL(typeof input === 'string' ? input : input.url, location.href);
+            if (u.origin === location.origin && u.pathname.indexOf('/api/') === 0 &&
+                u.pathname !== '/api/whoami' && u.pathname !== '/api/verify-admin') {
+              checkAdminSession();
+            }
+          }
+        } catch (err) { /* never break a request over this */ }
+        return res;
+      });
+    };
+    setInterval(checkAdminSession, ADMIN_SESSION_CHECK_MS);
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible' && Date.now() - adminSessionLastCheckAt > 30000) checkAdminSession();
+    });
+  }
+
   async function initAdminGate() {
     window.isAdmin = false;
     try {
@@ -12753,6 +12836,7 @@
     if (typeof window.ccaStartAnalytics === 'function') window.ccaStartAnalytics(window.isAdmin);
     applyContentGating(window.isAdmin);
     setAdminUiState(window.isAdmin);
+    if (window.isAdmin) startAdminSessionWatch();
     startAdminLinkAlerts();
     loadPublicScheduleStatus(); // not awaited: it only decides whether visitors get the 📅 button
     await loadChurchesFromServer();
@@ -13040,6 +13124,13 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: value })
         });
+        if (res.status === 401) {
+          // Not a bad link - the admin sign-in has expired (the page can sit open for days).
+          testedValue = null;
+          saveBtn.disabled = true;
+          setResult('bad', 'You have been signed out (the admin sign-in expired), so the link was not tested. Reload this page, sign in again, then press Test link.');
+          return;
+        }
         const data = await res.json();
         testedValue = value;
         saveBtn.disabled = false;
@@ -13047,7 +13138,7 @@
           setResult('ok', '✓ ' + data.message);
           saveBtn.textContent = 'Save';
         } else {
-          setResult('bad', (data && data.message) || 'That link did not work.');
+          setResult('bad', (data && data.message) || ('The test did not run (server answered ' + res.status + ').'));
           saveBtn.textContent = 'Save anyway';
         }
       } catch (err) {
