@@ -1083,6 +1083,25 @@
   .fvq-recent .r span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fvq-recent .r button { border: 1px solid var(--evergreen); background: transparent; color: var(--evergreen); border-radius: 6px; padding: 4px 9px; font-weight: 700; font-size: 12.5px; cursor: pointer; font-family: inherit; }
   @media (max-width: 560px) { .fvq-grid { grid-template-columns: 1fr; } }
+  /* Phone preview under "Link text": a fixed 360px-wide copy of the phone
+     banner (same sizes as the live phone rules above) so the admin sees
+     where the title is cut off. */
+  .fvq-phone-wrap { margin-top: 10px; }
+  .fvq-phone-label { font-size: 12px; font-weight: 700; color: var(--evergreen); margin-bottom: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fvq-phone-replay { border: 1px solid var(--evergreen); background: transparent; color: var(--evergreen); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .fvq-phone-scroll { overflow-x: auto; }
+  .fvq-phone { width: 360px; box-sizing: border-box; padding: 6px 20px; background: var(--evergreen); border-radius: 8px; }
+  .fvq-phone-card { display: flex; align-items: center; gap: 8px; height: 38px; box-sizing: border-box; padding: 0 10px 0 6px; background: #efe2bd; border: 1px solid var(--brass); border-radius: 8px; }
+  .fvq-phone-play { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--ember); display: flex; align-items: center; justify-content: center; }
+  .fvq-phone-play svg { width: 14px; height: 14px; fill: var(--paper); margin-left: 1px; }
+  .fvq-phone-badge { flex-shrink: 0; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #6f5316; }
+  .fvq-phone-text { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fvq-phone-x { flex-shrink: 0; color: var(--ink); opacity: 0.6; font-size: 15px; line-height: 1; padding: 0 4px; }
+  .fvq-phone-note { font-size: 12.5px; margin-top: 5px; line-height: 1.35; color: #5b5b50; }
+  .fvq-phone-note.ok { color: #1f6b3a; }
+  .fvq-phone-note.warn { color: #8a5a00; }
+  /* On a phone the admin can see the real banner itself, and the form is narrower than the 360px copy. */
+  @media (max-width: 560px) { .fvq-phone-wrap { display: none; } }
   .legacy-admin-btn { display: none !important; }
   .sm-cards { display: grid; gap: 10px; margin-top: 8px; }
   .sm-card {
@@ -2542,7 +2561,9 @@
     #featuredVideoBanner .fv-badge { color: #6f5316; }
     #featuredVideoBanner .fv-badge-video { display: none; }
     #featuredVideoBanner .fv-link { color: var(--ink); font-weight: 600; }
-    #featuredVideoBanner .fv-external { color: var(--ember); }
+    /* The up-right arrow is dropped on phones to give the title more room
+       (the orange play button already says "tap to watch"). */
+    #featuredVideoBanner .fv-external { display: none; }
     #featuredVideoBanner .fv-dismiss { color: var(--ink); }
   }
   /* Preview copy inside the Manage Featured Video form - same look as
@@ -8837,6 +8858,61 @@
   // No admin bypass here on purpose (see Manage Featured Video's own
   // preview below for how admins check appearance instead): the live
   // banner behaves identically for every visitor, admin included.
+  // ---- Featured video: one gentle scroll for titles that are cut off ----
+  //
+  // On a phone the featured video title is one line and anything past the
+  // right edge is cut off with "...". When that happens the title slides
+  // slowly to its end and back, once, in under 5 seconds, then rests on the
+  // start - the same look as before. Under 5 seconds means it needs no
+  // pause button (WCAG 2.2.2). It does not run when the visitor has asked
+  // their phone to reduce motion, when the title already fits, or on
+  // desktop; touching the banner stops it at once. The Manage Featured
+  // Video phone preview uses the same function, so the admin sees exactly
+  // what visitors see.
+  window.ccaFeaturedScroll = (function() {
+    var TOTAL_MS = 4800;          // hard cap, under the 5 second line
+    var HOLD_MS = 350;            // rest at each end
+    function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+    function reduceMotion() {
+      try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    }
+    function overflowAmount(el) { return Math.max(0, el.scrollWidth - el.clientWidth); }
+    // Returns a cancel function (or null when nothing needed to run).
+    function run(el, opts) {
+      opts = opts || {};
+      if (!el) return null;
+      if (!opts.force && reduceMotion()) return null;
+      var dist = overflowAmount(el);
+      if (dist < 2) return null;
+      var cancelled = false, raf = 0, start = 0;
+      var moveMs = (TOTAL_MS - HOLD_MS * 2) / 2;   // time for each direction
+      function finish() {
+        cancelled = true;
+        if (raf) cancelAnimationFrame(raf);
+        el.scrollLeft = 0;
+        el.style.textOverflow = '';
+        if (opts.onDone) opts.onDone();
+      }
+      function frame(now) {
+        if (cancelled) return;
+        if (!start) start = now;
+        var t = now - start;
+        var x;
+        if (t < HOLD_MS) x = 0;
+        else if (t < HOLD_MS + moveMs) x = ease((t - HOLD_MS) / moveMs);
+        else if (t < HOLD_MS + moveMs + HOLD_MS) x = 1;
+        else if (t < TOTAL_MS) x = 1 - ease((t - HOLD_MS * 2 - moveMs) / moveMs);
+        else { finish(); return; }
+        el.scrollLeft = Math.round(x * dist);
+        raf = requestAnimationFrame(frame);
+      }
+      el.style.textOverflow = 'clip';   // no "..." while it slides
+      raf = requestAnimationFrame(frame);
+      return finish;
+    }
+    return { run: run, overflowAmount: overflowAmount };
+  })();
+
   (function() {
     var DISMISS_KEY = 'cca-featured-video-dismissed-version';
     var banner = document.getElementById('featuredVideoBanner');
@@ -8861,10 +8937,38 @@
         linkEl.dataset.mediaStart = data.mediaStart ? String(data.mediaStart) : '';
         banner.dataset.version = String(data.version);
         banner.style.display = 'flex';
+        startPhoneScroll();
       })
       .catch(function() { /* fine to stay hidden on any error */ });
 
+    // Phones only (same breakpoint as the phone card above). Waits a moment
+    // so the page has settled and fonts are in, then runs once. Any touch
+    // on the banner cancels it.
+    var stopScroll = null;
+    function startPhoneScroll() {
+      var phone = false;
+      try { phone = window.matchMedia('(max-width: 720px)').matches; } catch (e) { /* treat as desktop */ }
+      if (!phone) return;
+      function go() {
+        if (document.hidden) {
+          document.addEventListener('visibilitychange', function once() {
+            if (document.hidden) return;
+            document.removeEventListener('visibilitychange', once);
+            setTimeout(go, 400);
+          });
+          return;
+        }
+        if (banner.style.display === 'none') return;
+        stopScroll = window.ccaFeaturedScroll.run(textEl, { onDone: function() { stopScroll = null; } });
+      }
+      setTimeout(go, 900);
+    }
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function(evt) {
+      banner.addEventListener(evt, function() { if (stopScroll) stopScroll(); }, { passive: true });
+    });
+
     dismissBtn.addEventListener('click', function() {
+      if (stopScroll) stopScroll();
       var version = banner.dataset.version;
       try { if (version) localStorage.setItem(DISMISS_KEY, version); } catch (err) { /* nothing to persist - it'll just show again next load */ }
       banner.style.display = 'none';
@@ -9322,6 +9426,7 @@
             it.linkText = data.title;
             it.autoTitle = data.title;
             titleInput.value = data.title;
+            titleInput.dispatchEvent(new Event('input')); // refresh the phone preview
             it.hint = { kind: 'ok', text: '✓ Title filled in from YouTube. Edit it if you like.' + startNote };
           } else {
             it.hint = { kind: 'ok', text: '✓ YouTube found this video.' + startNote };
@@ -9380,8 +9485,59 @@
           textInput.maxLength = 200;
           textInput.value = it.linkText;
           textInput.placeholder = 'e.g. Deep South Conference on demand videos';
-          textInput.addEventListener('input', function() { it.linkText = textInput.value; applySchedule(); });
+          textInput.addEventListener('input', function() { it.linkText = textInput.value; applySchedule(); updatePhonePreview(); });
           rowText.appendChild(textInput);
+          // Phone preview (see .fvq-phone-* in the style block): shows where
+          // a phone cuts the title off and lets the admin replay the scroll.
+          var phoneWrap = el('div', 'fvq-phone-wrap');
+          var phoneLabel = el('div', 'fvq-phone-label');
+          phoneLabel.appendChild(el('span', null, 'How it looks on a phone'));
+          var replayBtn = el('button', 'fvq-phone-replay', 'Replay scroll');
+          replayBtn.type = 'button';
+          phoneLabel.appendChild(replayBtn);
+          var phoneScroll = el('div', 'fvq-phone-scroll');
+          var phone = el('div', 'fvq-phone');
+          var phoneCard = el('div', 'fvq-phone-card');
+          var phonePlay = el('span', 'fvq-phone-play');
+          phonePlay.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+          phoneCard.appendChild(phonePlay);
+          phoneCard.appendChild(el('span', 'fvq-phone-badge', 'Featured'));
+          var phoneText = el('span', 'fvq-phone-text');
+          phoneCard.appendChild(phoneText);
+          phoneCard.appendChild(el('span', 'fvq-phone-x', '\u00d7'));
+          phone.appendChild(phoneCard);
+          phoneScroll.appendChild(phone);
+          var phoneNote = el('div', 'fvq-phone-note');
+          phoneWrap.appendChild(phoneLabel);
+          phoneWrap.appendChild(phoneScroll);
+          phoneWrap.appendChild(phoneNote);
+          var stopPreview = null;
+          function updatePhonePreview() {
+            if (stopPreview) stopPreview();
+            stopPreview = null;
+            var txt = (it.linkText || '').trim();
+            phoneText.textContent = txt || 'Your title appears here';
+            phoneText.style.textOverflow = '';
+            phoneText.scrollLeft = 0;
+            var over = window.ccaFeaturedScroll.overflowAmount(phoneText);
+            if (!txt) { phoneNote.textContent = ''; phoneNote.className = 'fvq-phone-note'; replayBtn.style.display = 'none'; return; }
+            if (over < 2) {
+              phoneNote.className = 'fvq-phone-note ok';
+              phoneNote.textContent = '\u2713 The whole title fits on a narrow phone (360 pixels wide). Wider phones show a little more.';
+              replayBtn.style.display = 'none';
+            } else {
+              var fits = Math.max(1, Math.floor(txt.length * phoneText.clientWidth / phoneText.scrollWidth));
+              phoneNote.className = 'fvq-phone-note warn';
+              phoneNote.textContent = 'About ' + fits + ' of ' + txt.length + ' characters show on a narrow phone. The rest is cut off with "\u2026", so on page load the title slides across once (under 5 seconds) so visitors can read it all.';
+              replayBtn.style.display = '';
+            }
+          }
+          replayBtn.addEventListener('click', function() {
+            if (stopPreview) stopPreview();
+            stopPreview = window.ccaFeaturedScroll.run(phoneText, { force: true, onDone: function() { stopPreview = null; } });
+          });
+          // Layout needs the element in the page before it can be measured.
+          setTimeout(updatePhonePreview, 0);
           var rowUrl = el('div', 'form-row');
           rowUrl.appendChild(el('label', null, 'Target URL *'));
           var urlInput = el('input');
@@ -9410,8 +9566,10 @@
             grid.appendChild(rowUrl);
             grid.appendChild(daysRow);
             body.appendChild(grid);
+            body.appendChild(phoneWrap);
           } else {
             body.appendChild(rowText);
+            body.appendChild(phoneWrap);
             body.appendChild(rowUrl);
             var dd = el('div', 'fvq-days');
             dd.appendChild(el('label', null, 'Days to show'));
