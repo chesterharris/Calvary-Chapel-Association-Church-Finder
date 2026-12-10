@@ -8862,16 +8862,19 @@
   //
   // On a phone the featured video title is one line and anything past the
   // right edge is cut off with "...". When that happens the title slides
-  // slowly to its end and back, once, in under 5 seconds, then rests on the
-  // start - the same look as before. Under 5 seconds means it needs no
-  // pause button (WCAG 2.2.2). It does not run when the visitor has asked
+  // slowly to its end and back, BOUNCES times in a row, for 5 seconds in
+  // total, then rests on the start - the same look as before. Five seconds
+  // or less means it needs no pause button (WCAG 2.2.2). To change how
+  // many bounces fit in the 5 seconds, change BOUNCES below (each bounce
+  // is one trip to the end and back; more bounces means faster movement). It does not run when the visitor has asked
   // their phone to reduce motion, when the title already fits, or on
   // desktop; touching the banner stops it at once. The Manage Featured
   // Video phone preview uses the same function, so the admin sees exactly
   // what visitors see.
   window.ccaFeaturedScroll = (function() {
-    var TOTAL_MS = 4800;          // hard cap, under the 5 second line
-    var HOLD_MS = 350;            // rest at each end
+    var TOTAL_MS = 5000;          // hard cap: never moves for longer than 5 seconds
+    var BOUNCES = 2;              // trips to the end and back within TOTAL_MS
+    var HOLD_MS = 150;            // short rest at the far end of each trip
     function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
     function reduceMotion() {
       try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
@@ -8885,7 +8888,8 @@
       var dist = overflowAmount(el);
       if (dist < 2) return null;
       var cancelled = false, raf = 0, start = 0;
-      var moveMs = (TOTAL_MS - HOLD_MS * 2) / 2;   // time for each direction
+      var cycleMs = TOTAL_MS / BOUNCES;            // one trip to the end and back
+      var moveMs = (cycleMs - HOLD_MS) / 2;        // time for each direction
       function finish() {
         cancelled = true;
         if (raf) cancelAnimationFrame(raf);
@@ -8897,12 +8901,12 @@
         if (cancelled) return;
         if (!start) start = now;
         var t = now - start;
+        if (t >= TOTAL_MS) { finish(); return; }
+        var c = t % cycleMs;                       // position inside the current bounce
         var x;
-        if (t < HOLD_MS) x = 0;
-        else if (t < HOLD_MS + moveMs) x = ease((t - HOLD_MS) / moveMs);
-        else if (t < HOLD_MS + moveMs + HOLD_MS) x = 1;
-        else if (t < TOTAL_MS) x = 1 - ease((t - HOLD_MS * 2 - moveMs) / moveMs);
-        else { finish(); return; }
+        if (c < moveMs) x = ease(c / moveMs);                          // slide to the end
+        else if (c < moveMs + HOLD_MS) x = 1;                          // brief rest
+        else x = 1 - ease((c - moveMs - HOLD_MS) / moveMs);            // slide back
         el.scrollLeft = Math.round(x * dist);
         raf = requestAnimationFrame(frame);
       }
