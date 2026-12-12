@@ -5546,15 +5546,19 @@ const RADIO_STATIONS = [
     // src/radioSchedules/wdhp.js. TIME ZONE IS AN ASSUMPTION (Mountain) -
     // the page names none; Larry noticed the site's contact phone number has
     // a Denver, CO area code. See that file's header.
-    // No logo yet. The 60-day published-schedule re-check picks this station
-    // up automatically.
+    // Logo: Larry saved the station's black line-art logo (200x220,
+    // transparent background); it sits on a white rounded square so it stays
+    // visible on the dark player. The 60-day published-schedule re-check
+    // picks this station up automatically.
     id: 'wdhp',
     displayName: 'WDHP',
     cityState: 'Internet only',
     homePage: 'https://www.wdhp.faith/',
     provider: 'publishedschedule',
     schedule: WDHP_SCHEDULE,
-    streamUrl: 'https://streams.radiomast.io/b9c5bb13-cae1-4f22-b98c-aabd3bc215de'
+    streamUrl: 'https://streams.radiomast.io/b9c5bb13-cae1-4f22-b98c-aabd3bc215de',
+    staticCoverUrl: '/wdhp-icon.png',
+    staticCoverThumbUrl: '/wdhp-icon-128.png'
   }
   // KYYR "The Bridge of Hope" (Yakima, WA) was added here 2026-09-23, then
   // REMOVED the same day - the stream itself doesn't reliably play over

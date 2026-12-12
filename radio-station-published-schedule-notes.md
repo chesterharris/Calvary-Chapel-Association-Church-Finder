@@ -1100,6 +1100,11 @@ comment lists every judgment call).
 - Quirks: weekdays start at 12:15 AM; Sunday "10:00AM Knowing His Word" is
   out of order and is treated as 11:00 AM (typo); Saturday 12:00-3:00 PM
   repeats the 12:00-3:00 AM programs; a few "hosts" are organizations.
-- No logo yet (Larry can save one to `public\wdhp-icon.png` and I will make the
-  512 and 128 px versions as for the other stations).
+- Logo: `staticCoverUrl: '/wdhp-icon.png'` / `staticCoverThumbUrl:
+  '/wdhp-icon-128.png'`. Larry saved the station's logo (200x220, black line
+  art on a transparent background: antenna tower, cross, globe, "wdhp .faith").
+  Because it is black on transparent it would vanish on the dark player, so it
+  was placed on a white rounded square (same corner radius as KGPS, about 11%
+  of the width) at 512 px, plus a 128 px thumbnail. The station has no
+  per-program art.
 - Covered by the consolidated 60-day schedule re-check automatically.
