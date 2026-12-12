@@ -197,6 +197,19 @@ re-check date; see each station's own notes for what to diff against and
 any station-specific quirks (page structure, known source-side
 inconsistencies) worth keeping in mind when re-verifying it specifically.
 
+**Changed 2026-12-13: Larry runs the check himself.** The unattended
+recurring check ("CCA Finder - publishedschedule recheck") is turned off,
+because nothing told Larry it had run or what it found. In its place a
+scheduled reminder ("Published schedule check - reminder", about every two
+months from 2027-01-22) sends him a phone notification with the steps; he
+opens the CCA FINDER project in Claude, starts a new chat and types "Run the
+published schedule check." Claude then follows the runbook saved in the
+project (`schedule-check-runbook.md`): re-check every `publishedschedule`
+station, report in the chat ("Up to date" / "Changes found: ..."), and apply
+changes only after he says yes. Nothing is stored in the site; the chat is
+the record. The old GraceFM-only reminder was deleted the same day (it had
+failed with an access error).
+
 ---
 
 ## Per-station notes
