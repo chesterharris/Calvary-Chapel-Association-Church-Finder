@@ -2536,7 +2536,10 @@ async function checkChurchLive(youtubeUrl, env, churchId, churchName, pendingDeb
 //    writes. Cost is a few YouTube requests plus reading the recorded program
 //    sessions (which the end-of-cycle recorder already read - it now reuses
 //    this copy instead of reading them a second time).
-//  - Sundays and Wednesdays are never recorded, so they get no watch list.
+//  - Sundays are never recorded, so they get no watch list. Wednesdays are
+//    recorded only for starts before 2:00 PM church time (see
+//    PROGRAM_WEDNESDAY_CUTOFF_MIN in program-schedule.js), so Wednesday
+//    mornings and midday programs can be on the watch list; evenings never are.
 //  - To switch the whole thing off, set LIVE_CHECK_WATCH_LIST_ENABLED to false.
 const LIVE_CHECK_WATCH_LIST_ENABLED = true;
 const LIVE_CHECK_WATCH_LIST_TIME_BUDGET_MS = 30000;

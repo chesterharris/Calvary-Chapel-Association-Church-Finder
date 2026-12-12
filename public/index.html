@@ -7305,10 +7305,11 @@
     if (psDay === 0) {
       html += '<div class="ps-generic"><strong>Live Sunday Services</strong><span>Nearly every church streams its Sunday services live. See who is on air right now in Live Now.</span></div>';
     } else if (psDay === 3) {
-      html += '<div class="ps-generic"><strong>Live Midweek Services</strong><span>Many churches stream a midweek Bible study. See who is on air right now in Live Now.</span></div>';
+      html += '<div class="ps-generic"><strong>Live Midweek Services</strong><span>Many churches stream a midweek service or Bible study on Wednesday evenings, and those are not listed here. See who is on air right now in Live Now.</span></div>';
     }
     if (rows.length) {
-      if (psDay === 0 || psDay === 3) html += '<div class="ps-subhead">Also streaming on this day in your time zone</div>';
+      if (psDay === 0) html += '<div class="ps-subhead">Also streaming on this day in your time zone</div>';
+      else if (psDay === 3) html += '<div class="ps-subhead">Morning and midday programs, in your time zone</div>';
       if (hiddenByLanguage > 0) {
         html += '<div class="live-now-clear-filters-msg" style="display:block;">Showing ' + rows.length + ' of ' + dayRows.length +
           ' programs (language: ' + escapeHtml(LIVENOW_LANGUAGE_LABELS[liveNowLanguageMode]) + ') &mdash; ' +
@@ -7345,7 +7346,7 @@
     const diag = psData.diag || {};
     psFooterEl.innerHTML =
       '<div>Collecting since ' + (since ? escapeHtml(since.toLocaleDateString([], { month: 'short', day: 'numeric' })) : '?') +
-      ' (' + days + ' day' + (days === 1 ? '' : 's') + ') • ' + (psData.sessionCount || 0) + ' streams recorded • Sundays and Wednesdays are not recorded.' +
+      ' (' + days + ' day' + (days === 1 ? '' : 's') + ') • ' + (psData.sessionCount || 0) + ' streams recorded • Sundays and Wednesday evenings (church time, from 2:00 PM) are not recorded.' +
       ' Lighter rows are new or still building; the quarter-hour time is the typical start rounded (early starts round up).</div>' +
       (diag.noStartDate ? '<div>' + diag.noStartDate + ' live sightings had no start time and were skipped.</div>' : '') +
       (psData.memorialSkipped ? '<div>' + psData.memorialSkipped + ' one-time memorial / celebration-of-life stream' + (psData.memorialSkipped === 1 ? '' : 's') + ' kept off the schedule (last 70 days).</div>' : '') +

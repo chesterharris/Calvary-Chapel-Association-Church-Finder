@@ -15,11 +15,19 @@
 // Everything here is pure (no KV, no fetch) so it can be tested in Node with
 // synthetic weeks of data. src/index.js owns the KV reads/writes.
 //
-// Sundays and Wednesdays (in the CHURCH's own local day) are deliberately never
-// recorded - every church streams Sunday services and many stream Wednesday
-// studies, so listing them would just be a wall of identical rows. The page
-// shows a generic "Live Sunday Services" / "Live Midweek Services" line for
-// those two days instead.
+// Sundays (in the CHURCH's own local day) are deliberately never recorded -
+// every church streams Sunday services, so listing them would just be a wall
+// of identical rows. The page shows a generic "Live Sunday Services" line for
+// that day instead.
+// Wednesdays are recorded only for streams that START before 2:00 PM in the
+// CHURCH's own local time (2026-12-13; before that, Wednesdays were skipped
+// entirely). Wednesday morning and midday programs are as useful as any other
+// day's, but the evening services (and the waiting-room streams that open
+// before them) are a wall of identical rows, so a start at or after the cutoff
+// is skipped exactly as a Sunday is. The cutoff is church-local on purpose:
+// evening services start at about the same clock time in every time zone, so
+// one local hour works everywhere. Change PROGRAM_WEDNESDAY_CUTOFF_MIN to move
+// it (Wednesday evenings come back as the cutoff moves later).
 
 export const PROGRAM_SESSIONS_KV_KEY = 'program-sessions';
 export const PROGRAM_OVERRIDES_KV_KEY = 'program-schedule-overrides';
@@ -32,8 +40,19 @@ export const PROGRAM_MAX_SESSION_MS = 10 * 60 * 60 * 1000;
 // If the first time we ever see a broadcast its start is already older than
 // this, treat it as a long-running or stuck stream and ignore it.
 export const PROGRAM_MAX_AGE_AT_FIRST_SIGHT_MS = 10 * 60 * 60 * 1000;
-// Church-local weekdays never recorded: 0 = Sunday, 3 = Wednesday.
-export const PROGRAM_SKIPPED_WEEKDAYS = [0, 3];
+// Church-local weekdays never recorded: 0 = Sunday. (Wednesday is handled by
+// the cutoff below.)
+export const PROGRAM_SKIPPED_WEEKDAYS = [0];
+// Wednesday starts at or after this church-local minute of the day are not
+// recorded: 14 * 60 = 2:00 PM. 0 would skip Wednesdays entirely again; 24 * 60
+// would record the whole day.
+export const PROGRAM_WEDNESDAY_CUTOFF_MIN = 14 * 60;
+// True when a start at these church-local parts (from localParts) must not be
+// recorded or scheduled: every Sunday, and Wednesday from the cutoff on.
+export function isSkippedLocalStart(lp) {
+  if (PROGRAM_SKIPPED_WEEKDAYS.indexOf(lp.weekday) !== -1) return true;
+  return lp.weekday === 3 && (lp.h * 60 + lp.min) >= PROGRAM_WEDNESDAY_CUTOFF_MIN;
+}
 // Starts within this many minutes of each other (same church + weekday) are
 // treated as the same program.
 export const PROGRAM_CLUSTER_GAP_MIN = 30;
@@ -498,8 +517,8 @@ export function recordProgramSessions(store, liveEntries, churchesById, nowMs) {
       return;
     }
     const lp = localParts(startMs, info.zone);
-    if (PROGRAM_SKIPPED_WEEKDAYS.indexOf(lp.weekday) !== -1) {
-      store.diag.skippedSunWed++;
+    if (isSkippedLocalStart(lp)) {
+      store.diag.skippedSunWed++; // counts Sundays and Wednesday evenings
       return;
     }
     if (isMemorialStream(e.title, e.description)) {
@@ -705,7 +724,7 @@ export function buildProgramSchedule(store, churchesById, overrides, nowMs) {
     if (!isNaN(endMs) && endMs - startMs > PROGRAM_MAX_SESSION_MS) return; // 24/7 loop, conference
     if (isMemorialStream(s.t, '')) return; // one-time memorial / celebration of life
     const lp = localParts(startMs, s.z);
-    if (PROGRAM_SKIPPED_WEEKDAYS.indexOf(lp.weekday) !== -1) return;
+    if (isSkippedLocalStart(lp)) return;
     const rec = {
       title: s.t || '',
       startMs: startMs,

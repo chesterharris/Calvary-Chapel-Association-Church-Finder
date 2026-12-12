@@ -17,7 +17,10 @@ endpoints) and `public/index.html` (the panel).
 - Skip Sundays - every church streams a Sunday service. The Sunday tab shows a
   generic "Live Sunday Services" message instead of listing churches.
 - Skip Wednesdays too (mid-week studies). Generic "Live Midweek Services"
-  message. **Sunday and Wednesday are not recorded at all.**
+  message. **Sunday and Wednesday were not recorded at all.** CHANGED
+  2026-12-13: Wednesday starts BEFORE 2:00 PM church-local are now recorded;
+  Wednesday evenings are still skipped (see "Wednesday mornings are recorded
+  now" below). Sundays are still never recorded.
 - Focus on Mon, Tue, Thu, Fri, Sat. Columns: Time, Church, Study (title).
 - Show times in the **visitor's own time zone**.
 - Use YouTube's real start time ("Live for NN min"), not the moment the check
@@ -125,7 +128,7 @@ not disturbed by a one-off.
   minutes in is still logged at its real start.
 - Live sightings with **no start time** are skipped and counted (a start time
   is the whole point). Shown in the panel footer.
-- Skipped: church-local Sunday/Wednesday starts; streams whose start is already
+- Skipped: church-local Sunday starts and Wednesday starts at or after 2:00 PM; streams whose start is already
   more than 10 hours old the first time we see them (24/7 loops, stuck
   broadcasts); streams with no resolvable time zone.
 - Aggregation also drops any session that ran longer than 10 hours
@@ -314,6 +317,45 @@ week, or are expected to stream this week; lighter ones are less certain...".
 Visitor view only; the admin view is unchanged. Once the date passes, the
 server moves `nextStartUtc` forward to the next occurrence, so the row goes
 light again (and moves to its new tab) by itself.
+
+### Wednesday mornings are recorded now (2026-12-13)
+
+Larry's reasoning: Wednesday evening is a wall of identical midweek services
+(the reason Wednesdays were skipped), but Wednesday morning and midday
+programs are as useful as any other day's. Rule (`isSkippedLocalStart` in
+`src/program-schedule.js`): a Wednesday stream is recorded only if it STARTS
+before `PROGRAM_WEDNESDAY_CUTOFF_MIN` (14 * 60, i.e. 2:00 PM) in the CHURCH's
+own local time. Larry asked for "2 pm Pacific"; it was built as 2:00 PM
+church-local (evening services start at about the same local clock time in
+every zone, so one local hour works everywhere; for a Pacific church that is
+exactly 2 PM Pacific, an Eastern church's cutoff is 11 AM Pacific). If he
+wants a literal Pacific-time cutoff for all churches, or a different hour,
+change that one constant (or the helper). A waiting-room stream that opens
+before 2 PM for an evening service would still be recorded, which is why the
+cutoff is not later.
+
+- Sundays are unchanged (never recorded); `PROGRAM_SKIPPED_WEEKDAYS` is now
+  `[0]`. The same helper is used by the recorder and by the schedule builder,
+  so a Wednesday evening session can never slip in from an older record.
+- No history: Wednesdays were never stored, so patterns start from zero. A weekly
+  program shows as "building" after a few Wednesdays; monthly ones need the
+  full 70-day retention. Expect a sparse Wednesday tab for the first weeks.
+- The watch list (`selectWatchList`, extra checks of churches due to go live)
+  now also covers Wednesday morning programs, using the same capped extra
+  YouTube checks per cycle as other days. No extra KV writes, no change to
+  Cloudflare request counts beyond that cap.
+- Page wording: the Wednesday tab still shows the "Live Midweek Services"
+  note, now saying Wednesday evenings are not listed, and the list under it is
+  headed "Morning and midday programs, in your time zone". The admin footer
+  says "Sundays and Wednesday evenings (church time, from 2:00 PM) are not
+  recorded." The Live Debug "skipped Sun/Wed" counter (`diag.skippedSunWed`)
+  now counts Sundays plus Wednesday evenings.
+- Tests (Node, synthetic data): Wed 00:05 / 9:30 / 13:59 kept, 14:00 and 19:00
+  skipped, Sunday always skipped, Thursday evening kept; four weeks of Pacific,
+  Eastern (Atlanta) and Hawaii Wednesday mornings became steady weekly
+  programs while the 2:00 PM Pacific and 6:30 PM Eastern streams were never
+  stored. Page test: the Wednesday tab shows the new note, subhead and a
+  Wednesday morning row.
 
 ## Testing done (2026-10-07)
 
