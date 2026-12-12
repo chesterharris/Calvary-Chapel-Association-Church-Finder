@@ -129,6 +129,21 @@ The Truth (TN) / WZTH, The Truth (GA) / WZTG, Truth FM / WZTM,
 Crossover / KCHG, KVNG, CSN International / CSNAAC, Hope FM / WVBV,
 WLWG / WJLW.
 
+**REVIVE FM (Houston, TX) / KEPHLP** — stream moved 2026-12-12. The station
+dropped its SecureNetSystems hosts. Its player on revive953.com/listen/ now
+reads its config from a `data-config` attribute on the `.crp-player` element
+(the player script itself contains no URLs): stream
+`https://listen.calvaryh.org/kephlp` (AAC), now-playing
+`https://listen.calvaryh.org/player_status_update/KEPHLP.xml`. The XML is the
+same layout as SecureNetSystems (title/artist/album/cover/duration), so the
+entry stays on the `securenetsystems` provider with `subdomain:
+'listen.calvaryh.org'` and the new `streamUrl`. Tested in Chrome: the new
+stream reached `canplay` and the XML answered HTTP 200 with a current song.
+Old hosts were `streamdb8web.securenetsystems.net` and
+`ice42.securenetsystems.net/KEPHLP`. If it moves again, open the Listen page,
+run `document.querySelector('.crp-player').dataset.config` in the browser
+console, and copy `streams[0]` and `nowPlaying`.
+
 **CSN International (Twin Falls, ID) / CSNAAC** — added 2026-09-03.
 subdomain `streamdb4web.securenetsystems.net`, `streamUrl` confirmed from
 the station's own player page source (`streamSrcDB`), not the XML feed -

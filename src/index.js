@@ -4507,10 +4507,16 @@ const RADIO_STATIONS = [
     displayName: 'REVIVE FM',
     cityState: 'Houston, TX',
     homePage: 'https://revive953.com/',
+    // Changed 2026-12-12: the station moved off SecureNetSystems' own hosts.
+    // The player on revive953.com/listen now plays
+    // https://listen.calvaryh.org/kephlp (AAC) and reads now-playing from
+    // https://listen.calvaryh.org/player_status_update/KEPHLP.xml - the same
+    // XML layout as before (title/artist/album/cover), so the existing
+    // securenetsystems provider still parses it; only the host changed.
     provider: 'securenetsystems',
-    subdomain: 'streamdb8web.securenetsystems.net',
+    subdomain: 'listen.calvaryh.org',
     callSign: 'KEPHLP',
-    streamUrl: 'https://ice42.securenetsystems.net/KEPHLP'
+    streamUrl: 'https://listen.calvaryh.org/kephlp'
   },
   {
     id: 'truth-tn',
