@@ -5524,7 +5524,13 @@ const RADIO_STATIONS = [
     homePage: 'https://www.kwlkradio.com/',
     provider: 'publishedschedule',
     schedule: KWLK_SCHEDULE,
-    streamUrl: 'https://ice6.securenetsystems.net/KWLK'
+    streamUrl: 'https://ice6.securenetsystems.net/KWLK',
+    // Static station logo (the station has no per-program art and its XML
+    // feed is dead). Larry saved the logo from the station's player page;
+    // given the same rounded-square treatment as the other
+    // publishedschedule icons (512 and 128 px).
+    staticCoverUrl: '/kwlk-icon.png',
+    staticCoverThumbUrl: '/kwlk-icon-128.png'
   }
   // KYYR "The Bridge of Hope" (Yakima, WA) was added here 2026-09-23, then
   // REMOVED the same day - the stream itself doesn't reliably play over

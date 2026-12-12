@@ -1051,8 +1051,14 @@ comment lists every judgment call).
 - Still to confirm (provisional entries): P. DeCourcy (entered as "Know the
   Truth" / Philip De Courcy from public information), C. O'Brien (ICR).
   Sunday 6:30 PM "communion" note on the grid is not modeled.
-- No logo/`staticCoverUrl` yet (optional later; the station's logo is at
-  `cdnrf.securenetsystems.net/.../KWLK/v5/logo.png`).
+- Logo: `staticCoverUrl: '/kwlk-icon.png'` / `staticCoverThumbUrl:
+  '/kwlk-icon-128.png'`, added 2026-12-12. Larry saved the station's
+  `logo.png` (250x250, dark blue "Walking With Jesus / KWLK Live Radio",
+  from `cdnrf.securenetsystems.net/file_radio/stations_large/KWLK/v5/`; my
+  fetch tool could not download it). Upscaled to 512 px and cropped to the same
+  rounded square as KGPS (corner radius about 11% of the width), plus a 128 px
+  thumbnail. The station has no per-program art: its XML feed is dead and the
+  player never requests a title feed or images beyond the fixed default art.
 - Covered by the consolidated 60-day schedule re-check automatically (it
   walks every `publishedschedule` station in `RADIO_STATIONS`). Re-check
   against the Schedule page above.
