@@ -298,6 +298,23 @@ Live Now badge and link, language filter, Sunday/Wednesday notes, no admin
 endpoint called, button/☰ row hidden when off, admin view unchanged, Preview as
 visitor on and off, Site Management switch (including a failed save).
 
+### Bold on the days a non-weekly program is expected (2026-12-12)
+
+In the visitor view a "building" row is normally lighter (weight 400, 0.75
+opacity). A row whose pattern is `biweekly` or `monthly` (so it carries a
+"next Sat, Dec 12" date) now turns bold, like a steady row, when that next
+date falls today or in the coming 6 days (the visitor's own calendar days; see
+`psIsWithinComingWeek` in `public/index.html`). Because each row sits on the
+weekday tab of its next date, that is the one tab that shows it, on the week it
+is due. The row gets the extra class `vs-week`, and screen readers hear
+"(expected this week)" instead of "(less certain)". Left alone on purpose:
+steady rows (already bold), `occasional` rows (no date to go on) and
+weekly-but-building rows. The footer key reads "Bold entries show up week after
+week, or are expected to stream this week; lighter ones are less certain...".
+Visitor view only; the admin view is unchanged. Once the date passes, the
+server moves `nextStartUtc` forward to the next occurrence, so the row goes
+light again (and moves to its new tab) by itself.
+
 ## Testing done (2026-10-07)
 
 Node tests (not committed) against synthetic data: weekly program with jitter

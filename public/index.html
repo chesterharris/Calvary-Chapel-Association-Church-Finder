@@ -1590,6 +1590,13 @@
      never carried by weight and shade alone. */
   .ps-row.vs-steady .ps-time, .ps-row.vs-steady .ps-church, .ps-row.vs-steady .ps-title { font-weight: 700; }
   .ps-row.vs-building .ps-time, .ps-row.vs-building .ps-church, .ps-row.vs-building .ps-title { font-weight: 400; opacity: 0.75; }
+  /* A "building" program that is not weekly (every other week, or a certain
+     Saturday of the month) is lighter all the time EXCEPT on the dates it is
+     expected to stream: within the coming 7 days its row turns bold, like a
+     steady one. Screen readers hear "(expected this week)" in place of
+     "(less certain)". Declared after the building rule on purpose (same
+     specificity, later wins). */
+  .ps-row.vs-week .ps-time, .ps-row.vs-week .ps-church, .ps-row.vs-week .ps-title { font-weight: 700; opacity: 1; }
   .ps-sr-only {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -7121,6 +7128,16 @@
       return zone;
     }
   }
+  // True when date d (in the visitor's own time zone) is today or one of the
+  // next 6 days. Compares calendar days, not hours, so a 9:00 AM start that
+  // is later today and one at 11:45 PM six days out both count.
+  function psIsWithinComingWeek(d) {
+    const now = new Date();
+    const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.round((b - a) / 86400000);
+    return days >= 0 && days <= 6;
+  }
   function psFmtDate(iso) {
     return new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   }
@@ -7317,7 +7334,7 @@
     if (visitorView) {
       // One short key, no counts or admin details.
       psFooterEl.innerHTML =
-        '<div class="ps-key">Bold entries show up week after week; lighter ones are less certain while the pattern is still being learned. ' +
+        '<div class="ps-key">Bold entries show up week after week, or are expected to stream this week; lighter ones are less certain while the pattern is still being learned. ' +
         'This schedule is built automatically from past live streams, so it may not be perfect.</div>';
       return;
     }
@@ -7345,6 +7362,9 @@
     const label = churchNameWithTag(church, church && church.name);
     const building = p.status === 'building';
     const title = p.title || 'Live stream';
+    // Not weekly, but its next date is inside the coming 7 days (this tab's
+    // date): bold it even if the pattern is still "building".
+    const expectedThisWeek = building && (p.pattern === 'biweekly' || p.pattern === 'monthly') && psIsWithinComingWeek(x.d);
 
     let meta = '';
     if (psRowIsLiveNow(x)) {
@@ -7373,10 +7393,10 @@
       meta += '<span class="ps-note">Occasional</span>';
     }
 
-    return '<div class="ps-row vs-' + (building ? 'building' : 'steady') + '">' +
+    return '<div class="ps-row vs-' + (building ? 'building' : 'steady') + (expectedThisWeek ? ' vs-week' : '') + '">' +
       '<div class="ps-time">' + escapeHtml(psFmtTime(x.d)) + '</div>' +
       '<div class="ps-church"><a data-church-id="' + escapeHtml(p.churchId) + '">' + escapeHtml(label) + '</a></div>' +
-      '<div class="ps-title">' + escapeHtml(title) + (building ? '<span class="ps-sr-only"> (less certain)</span>' : '') + '</div>' +
+      '<div class="ps-title">' + escapeHtml(title) + (expectedThisWeek ? '<span class="ps-sr-only"> (expected this week)</span>' : (building ? '<span class="ps-sr-only"> (less certain)</span>' : '')) + '</div>' +
       (meta ? '<div class="ps-meta">' + meta + '</div>' : '') +
       '</div>';
   }
