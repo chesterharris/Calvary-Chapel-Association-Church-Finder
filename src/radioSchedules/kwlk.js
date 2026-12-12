@@ -23,11 +23,12 @@
 //    weekday 7:30 PM / 8:00 PM / 8:30 PM programs are suppressed on Wednesday.
 // 2) The grid's first row prints "1230 - 0100" (twice, Mon-Fri and weekend);
 //    that is a typo for 12:30 AM - 1:00 AM, transcribed as 00:30.
-// 3) Wednesday 8:30 PM: the grid prints Bob Hoekstra at "2045-2100" - the
-//    only off-the-half-hour time on the page - with the live service
-//    spanning 7:00-8:30. Transcribed literally: the live service runs until
-//    8:45 PM, then Living In Christ. (Likely a typo for 8:30; change here if
-//    the real show starts at 8:30.)
+// 3) Wednesday 8:45 PM: the grid prints Bob Hoekstra at "2045-2100" - the
+//    only off-the-half-hour time on the page. Larry (2026-12-12) confirmed
+//    the 8:45 PM start is real but that no program airs then: the live
+//    service runs until 8:45 PM and the station plays music from 8:45 PM
+//    until the next marker (9:00 PM, The Listener's Bible). The Wednesday
+//    override therefore has a 20:45 "Music" entry, not Living In Christ.
 // 4) Sunday live services are marked "Live Service CC Susanville" on two
 //    Mike Scanlan cells (8:30-10:30 AM and 10:30 AM-12:00 PM); kept as two
 //    entries, 08:30 and 10:30. Cells with a bracketed repeat ("[C. Smith]")
@@ -42,15 +43,14 @@
 //    Larry (Issues in Education = Bob Boyd). "Bible Reading" is The
 //    Listener's Bible (Max McLean). "R. Reis" in the grid is Raul Ries.
 // 7) Names supplied by Larry (2026-12-12): T. Lutweiller = Pastor Tom
-//    Luitwieler of Calvary Chapel Reno/Sparks (program title not known, so
-//    the program field shows his church); J. Durante = Pastor John Durante of
+//    Luitwieler of Calvary Chapel Reno/Sparks, program "Pure Milk of the
+//    Word"; P. DeCourcy = Pastor Philip De Courcy, program "Know the Truth"
+//    (Larry confirmed, ktt.org); J. Durante = Pastor John Durante of
 //    Calvary Chapel Jersey Shore, "Things Above Radio"; M. Chaddick = Pastor
 //    Mike Chaddick of Image Church (San Juan Capistrano, CA), "Image Radio".
 //    The grid itself spells the first name "T. Lutweiller"; Larry's spelling
 //    "Luitwieler" is used here.
 //    STILL TO CONFIRM with Larry - provisional entries:
-//    - P. DeCourcy (Sat 8:30 AM and 6:30 PM): entered as "Know the Truth" /
-//      Philip De Courcy from public information, not from the station.
 //    - C. O'Brien (ICR) (Sat 4:45 AM, 10:00 AM, 7:45 PM; Sun 4:45 AM):
 //      entered as "Institute For Creation Research" / "C. O'Brien"; the
 //      station's two ICR program cards (Back To Genesis, Science, Scripture,
@@ -122,14 +122,14 @@ export const KWLK_SCHEDULE = {
       { time: '19:30', program: 'Calvary Chapel Susanville Wednesday Evening Service (Live)', host: 'Mike Scanlan' },
       { time: '20:00', program: 'Calvary Chapel Susanville Wednesday Evening Service (Live)', host: 'Mike Scanlan' },
       { time: '20:30', program: 'Calvary Chapel Susanville Wednesday Evening Service (Live)', host: 'Mike Scanlan' },
-      { time: '20:45', program: 'Living In Christ', host: 'Bob Hoekstra' }
+      { time: '20:45', program: 'Music', host: '' }
     ]
   },
 
   saturday: [
     { time: '00:00', program: 'As We Wait', host: 'Mike Scanlan' },
     { time: '00:30', program: 'The Word For Today', host: 'Chuck Smith' },
-    { time: '01:00', program: 'Calvary Chapel Reno/Sparks', host: 'Tom Luitwieler' },
+    { time: '01:00', program: 'Pure Milk of the Word', host: 'Tom Luitwieler' },
     { time: '01:30', program: 'Dwelling Place', host: 'Al Pittman' },
     { time: '02:00', program: 'Today\'s Word Radio', host: 'Brett Meador' },
     { time: '02:30', program: 'Issues in Education', host: 'Bob Boyd' },
@@ -155,7 +155,7 @@ export const KWLK_SCHEDULE = {
     { time: '12:30', program: 'Things Above Radio', host: 'John Durante' },
     { time: '13:00', program: 'Real Life', host: 'Jack Hibbs' },
     { time: '13:30', program: 'According To The Scriptures', host: 'Damian Kyle' },
-    { time: '14:00', program: 'Calvary Chapel Reno/Sparks', host: 'Tom Luitwieler' },
+    { time: '14:00', program: 'Pure Milk of the Word', host: 'Tom Luitwieler' },
     { time: '14:30', program: 'Search The Scriptures', host: 'T.A. McMahon' },
     { time: '15:00', program: 'Only By Grace', host: 'Doug Warwick' },
     { time: '15:30', program: 'Abounding Grace', host: 'Ed Taylor' },

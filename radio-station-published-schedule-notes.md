@@ -1044,13 +1044,18 @@ comment lists every judgment call).
   service). It repeats the 7:30, 8:00 and 8:30 PM times on purpose so it wins
   the tie with the weekday entries at those times.
 - Names supplied by Larry 2026-12-12: T. Lutweiller = Pastor Tom Luitwieler
-  (Calvary Chapel Reno/Sparks; program title unknown, so the church name is
-  shown), J. Durante = Pastor John Durante (Calvary Chapel Jersey Shore,
+  (Calvary Chapel Reno/Sparks; program "Pure Milk of the Word", added later
+  the same day), P. DeCourcy = Pastor Philip De Courcy ("Know the Truth",
+  confirmed by Larry), J. Durante = Pastor John Durante (Calvary Chapel Jersey Shore,
   "Things Above Radio"), M. Chaddick = Pastor Mike Chaddick (Image Church,
   San Juan Capistrano, "Image Radio").
-- Still to confirm (provisional entries): P. DeCourcy (entered as "Know the
-  Truth" / Philip De Courcy from public information), C. O'Brien (ICR).
-  Sunday 6:30 PM "communion" note on the grid is not modeled.
+- Wednesday 8:45 PM (Larry, 2026-12-12): the 8:45 PM start on the grid is
+  real, but nothing is scheduled then; the station plays music. The WED
+  override has a 20:45 "Music" entry (it replaced Living In Christ), and the
+  music runs until the 9:00 PM weekday marker (The Listener's Bible). Not yet
+  confirmed whether the music really stops at 9:00 PM.
+- Still to confirm (provisional entries): C. O'Brien (ICR; host not named by
+  the station). Sunday 6:30 PM "communion" note on the grid is not modeled.
 - Logo: `staticCoverUrl: '/kwlk-icon.png'` / `staticCoverThumbUrl:
   '/kwlk-icon-128.png'`, added 2026-12-12. Larry saved the station's
   `logo.png` (250x250, dark blue "Walking With Jesus / KWLK Live Radio",
