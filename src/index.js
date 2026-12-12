@@ -23,6 +23,7 @@ import { CROSSWAY_SCHEDULE } from './radioSchedules/crossway.js';
 import { FAITHFM_SCHEDULE } from './radioSchedules/faithfm.js';
 import { WJCX_SCHEDULE } from './radioSchedules/wjcx.js';
 import { KRTM_SCHEDULE } from './radioSchedules/krtm.js';
+import { KWLK_SCHEDULE } from './radioSchedules/kwlk.js';
 // KYYR_SCHEDULE import removed 2026-09-23 along with the station itself -
 // see the comment at the end of RADIO_STATIONS. The data file
 // (src/radioSchedules/kyyr.js) is untouched; re-add this import when the
@@ -5500,6 +5501,30 @@ const RADIO_STATIONS = [
     provider: 'shoutcast',
     host: 's27.myradiostream.com/15446',
     streamUrl: 'https://s27.myradiostream.com/15446/listen.mp3'
+  },
+  {
+    // Added 2026-12-12. KWLK, the radio ministry of Calvary Chapel
+    // Susanville (Susanville, CA). A SecureNetSystems v5 station, but its
+    // now-playing feed (player_status_update/KWLK.xml) answers HTTP 200 with
+    // the soft-404 text "The system cannot find the file specified" - same
+    // dead-feed case as KGPS/GraceFM - so this uses the station's published
+    // Schedule grid instead, transcribed into src/radioSchedules/kwlk.js
+    // (Pacific time, confirmed by Larry; see that file's header for the
+    // judgment calls and the few names still to confirm). streamUrl was read
+    // from the player page's own Network traffic (ice6 host, HTTP 200) and
+    // in a test from a non-station page it loaded and reported "canplay" with
+    // no error; real playback is still to be confirmed on the deployed site.
+    // The 60-day published-schedule re-check task picks this station up on
+    // its own (it reads RADIO_STATIONS for provider 'publishedschedule').
+    // K-Book 93.3 (Reno) was rejected earlier for an HTTP-only stream; this
+    // one is HTTPS, which is why KWLK could be added.
+    id: 'kwlk',
+    displayName: 'KWLK',
+    cityState: 'Susanville, CA',
+    homePage: 'https://www.kwlkradio.com/',
+    provider: 'publishedschedule',
+    schedule: KWLK_SCHEDULE,
+    streamUrl: 'https://ice6.securenetsystems.net/KWLK'
   }
   // KYYR "The Bridge of Hope" (Yakima, WA) was added here 2026-09-23, then
   // REMOVED the same day - the stream itself doesn't reliably play over

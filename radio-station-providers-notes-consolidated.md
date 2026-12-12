@@ -209,6 +209,14 @@ supplied) is confirmed actually playing, independent of the dead metadata
 feed - see `radio-station-published-schedule-notes.md` for the full
 rationale and WXMB's own transcription notes.
 
+**KWLK (Susanville, CA)** — added 2026-12-12 via the `publishedschedule`
+provider. SecureNetSystems v5 player (`radio.securenetsystems.net/v5/KWLK`);
+`player_status_update/KWLK.xml` is the same soft-404 as KGPS, so the title
+comes from the station's published Schedule grid instead. Stream
+`https://ice6.securenetsystems.net/KWLK` is HTTPS and loads from another site
+(canplay, no error). Details: "KWLK" in
+`radio-station-published-schedule-notes.md`.
+
 **KGPS "The Way" (Kingman, AZ)** — investigated and **not added**.
 Confirmed `streamUrl: https://ice5.securenetsystems.net/KGPS` works fine
 (real playable audio). This station's player page uses a different
@@ -455,6 +463,13 @@ alternative; TuneIn's actual player stream is loaded through a private,
 non-exposed mechanism, not a plain URL we could point `streamUrl` at, so
 that's a dead end too. Skip unless the station itself moves to an
 HTTPS-capable host - not something fixable on our side.
+
+**Revisit if:** `kbook933.com/listen` ever offers an `https://` stream
+(or the stream host changes). Re-checked by hand in Dec 2026: still HTTP-only
+on a raw IP, and the `https://` version of that address does not resolve.
+Not worth building an HTTPS relay on the Worker - it would run every
+listener's audio through our Cloudflare account (cost) and may break the
+station's streaming terms.
 
 **Shared hosting / proxy paths:** some hosts (e.g. `shoutcheap.com`,
 apparently a Centova Cast-based shared streaming host) expose stations

@@ -1010,3 +1010,49 @@ at removal time, only at initial transcription).
   removed - that sweep only walks stations actually present in
   `RADIO_STATIONS`. Re-add it to that rotation implicitly just by
   re-adding the station itself.
+
+### KWLK (Susanville, CA - Calvary Chapel Susanville)
+
+Added 2026-12-12. Transcription: `src/radioSchedules/kwlk.js` (its header
+comment lists every judgment call).
+
+- Why this provider: the station is a SecureNetSystems v5 station, but
+  `player_status_update/KWLK.xml` answers HTTP 200 with the soft-404 text
+  "The system cannot find the file specified" (same as KGPS and GraceFM) and
+  the player page never requests a title feed. The stream is fine:
+  `https://ice6.securenetsystems.net/KWLK` (found in the player page's own
+  Network traffic; HTTPS, HTTP 200; in a test from a non-station page it
+  loaded and reported "canplay" with no error).
+- Source: the station's Schedule page,
+  `https://www.kwlkradio.com/radio-programs/schedule-2/`, an HTML table with a
+  row for every half hour (Mon/Tue/Thu/Fri together, Wednesday, Saturday,
+  Sunday). Use THIS page, not the three `/group/*-programming/` pages: those
+  are lists of per-program cards that each show the program's times for the
+  whole week, so they repeat the same programs and never show a day in order.
+  The page also links a 2019 PDF of the schedule (may be older).
+- Time zone: the page names none; Larry confirmed Pacific
+  (`America/Los_Angeles`).
+- The grid and the program cards disagree in a few places (e.g. one weekday
+  program at 5:30 PM on its card but 6:00 PM on the grid; ICR programs on
+  weekday cards but not on the weekday grid). Larry's decision: the grid is
+  the main source; fix a single slot when he notices one that is wrong.
+- The grid abbreviates speakers ("K. Graves"); full names and titles came
+  from the station's own program pages and the other schedule files in this
+  folder. Larry approved host names being shown (org PII rule: permission was
+  given for this station's on-air host names).
+- Wednesday is a `weekdayOverridesByDay.WED` list from 7:00 PM (live church
+  service). It repeats the 7:30, 8:00 and 8:30 PM times on purpose so it wins
+  the tie with the weekday entries at those times.
+- Names supplied by Larry 2026-12-12: T. Lutweiller = Pastor Tom Luitwieler
+  (Calvary Chapel Reno/Sparks; program title unknown, so the church name is
+  shown), J. Durante = Pastor John Durante (Calvary Chapel Jersey Shore,
+  "Things Above Radio"), M. Chaddick = Pastor Mike Chaddick (Image Church,
+  San Juan Capistrano, "Image Radio").
+- Still to confirm (provisional entries): P. DeCourcy (entered as "Know the
+  Truth" / Philip De Courcy from public information), C. O'Brien (ICR).
+  Sunday 6:30 PM "communion" note on the grid is not modeled.
+- No logo/`staticCoverUrl` yet (optional later; the station's logo is at
+  `cdnrf.securenetsystems.net/.../KWLK/v5/logo.png`).
+- Covered by the consolidated 60-day schedule re-check automatically (it
+  walks every `publishedschedule` station in `RADIO_STATIONS`). Re-check
+  against the Schedule page above.
