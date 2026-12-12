@@ -1067,3 +1067,39 @@ comment lists every judgment call).
 - Covered by the consolidated 60-day schedule re-check automatically (it
   walks every `publishedschedule` station in `RADIO_STATIONS`). Re-check
   against the Schedule page above.
+
+### WDHP.faith (internet-only; time zone assumed Mountain)
+
+Added 2026-12-12. Transcription: `src/radioSchedules/wdhp.js` (its header
+comment lists every judgment call).
+
+- What it is: "We Declare His Praise by Faith Radio Ministry", an internet-only
+  station run as a love-offering ministry (not a church, not a formal
+  non-profit). No city or state on the site, so `cityState` is shown as
+  "Internet only". Pages: `https://www.wdhp.faith` (home), `/WDHP-Radio/`
+  (listen), `/Schedule/`.
+- Stream: RadioMast. Station id `3f79a3df-605d-4280-b1d5-303d6e809c76`, stream
+  id `b9c5bb13-cae1-4f22-b98c-aabd3bc215de`. The site only shows the HLS
+  (`.m3u8`) URL, but `https://streams.radiomast.io/<stream id>` returns
+  `audio/mpeg` and plays in a bare `<audio>` tag from the station's own page
+  (canplay, no error). That plain URL is the `streamUrl` (no hls.js needed).
+- Why `publishedschedule` and not `radiomast`: `<stream URL>/metadata`
+  answered `{"metadata":"","metadata_ext":{}}` (empty) when checked, so there is
+  no title to read. Re-check it occasionally; if it ever fills with real
+  titles, the `radiomast` provider (see the consolidated notes) is cheaper
+  than a transcribed schedule.
+- Source: the Schedule page's three tabs (Weekdays, Saturdays, Sundays), text
+  lists of "time / HOST / title", no table and no end times. The page's markup
+  repeats each list four times; the first copy was used. The page also has a
+  banner image of the schedule (`gallery/PANO2000Program Schedule2.png`) that
+  was not read.
+- Time zone: the page names none. Larry did not know, but the contact phone
+  number on the site has a Denver, CO area code, so `America/Denver`. This is
+  an assumption: if "now playing" is off by hours, check the zone first.
+- Host names shown with Larry's permission (2026-12-12).
+- Quirks: weekdays start at 12:15 AM; Sunday "10:00AM Knowing His Word" is
+  out of order and is treated as 11:00 AM (typo); Saturday 12:00-3:00 PM
+  repeats the 12:00-3:00 AM programs; a few "hosts" are organizations.
+- No logo yet (Larry can save one to `public\wdhp-icon.png` and I will make the
+  512 and 128 px versions as for the other stations).
+- Covered by the consolidated 60-day schedule re-check automatically.

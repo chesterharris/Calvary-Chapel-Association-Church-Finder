@@ -24,6 +24,7 @@ import { FAITHFM_SCHEDULE } from './radioSchedules/faithfm.js';
 import { WJCX_SCHEDULE } from './radioSchedules/wjcx.js';
 import { KRTM_SCHEDULE } from './radioSchedules/krtm.js';
 import { KWLK_SCHEDULE } from './radioSchedules/kwlk.js';
+import { WDHP_SCHEDULE } from './radioSchedules/wdhp.js';
 // KYYR_SCHEDULE import removed 2026-09-23 along with the station itself -
 // see the comment at the end of RADIO_STATIONS. The data file
 // (src/radioSchedules/kyyr.js) is untouched; re-add this import when the
@@ -5531,6 +5532,29 @@ const RADIO_STATIONS = [
     // publishedschedule icons (512 and 128 px).
     staticCoverUrl: '/kwlk-icon.png',
     staticCoverThumbUrl: '/kwlk-icon-128.png'
+  },
+  {
+    // Added 2026-12-12. WDHP.faith - "We Declare His Praise by Faith Radio
+    // Ministry", an internet-only station (no church operator, no city or
+    // state stated anywhere on its site). Streams from Radiomast; the page
+    // itself only shows the HLS (.m3u8) link, but Radiomast's plain
+    // https://streams.radiomast.io/{streamId} URL for the same stream id
+    // returns audio/mpeg and in a test from the station's own page it loaded
+    // and reported "canplay" with no error, so a plain <audio> tag works
+    // (no hls.js needed). Its /metadata feed answers with an empty title, so
+    // this uses the published Schedule page instead, transcribed into
+    // src/radioSchedules/wdhp.js. TIME ZONE IS AN ASSUMPTION (Mountain) -
+    // the page names none; Larry noticed the site's contact phone number has
+    // a Denver, CO area code. See that file's header.
+    // No logo yet. The 60-day published-schedule re-check picks this station
+    // up automatically.
+    id: 'wdhp',
+    displayName: 'WDHP',
+    cityState: 'Internet only',
+    homePage: 'https://www.wdhp.faith/',
+    provider: 'publishedschedule',
+    schedule: WDHP_SCHEDULE,
+    streamUrl: 'https://streams.radiomast.io/b9c5bb13-cae1-4f22-b98c-aabd3bc215de'
   }
   // KYYR "The Bridge of Hope" (Yakima, WA) was added here 2026-09-23, then
   // REMOVED the same day - the stream itself doesn't reliably play over

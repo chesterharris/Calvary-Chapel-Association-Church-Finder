@@ -217,6 +217,15 @@ comes from the station's published Schedule grid instead. Stream
 (canplay, no error). Details: "KWLK" in
 `radio-station-published-schedule-notes.md`.
 
+**WDHP.faith "We Declare His Praise by Faith Radio Ministry" (internet-only)**
+— added 2026-12-12 via the `publishedschedule` provider. A RadioMast station:
+the site only shows the HLS link (`audio-edge-...radiomast.io/<id>/hls.m3u8`),
+but the plain `https://streams.radiomast.io/<id>` URL serves `audio/mpeg` and
+plays in a bare `<audio>` tag (canplay, no error), so no hls.js. Its
+`/metadata` feed returns an empty title, so the schedule comes from the
+station's Schedule page. Details: "WDHP" in
+`radio-station-published-schedule-notes.md`.
+
 **KGPS "The Way" (Kingman, AZ)** — investigated and **not added**.
 Confirmed `streamUrl: https://ice5.securenetsystems.net/KGPS` works fine
 (real playable audio). This station's player page uses a different
