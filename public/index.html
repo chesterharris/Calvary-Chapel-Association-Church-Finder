@@ -3830,8 +3830,19 @@
   .sp-arrow.is-up { top: -7px; border-right: none; border-bottom: none; }
   .sp-arrow.is-down { bottom: -7px; border-left: none; border-top: none; }
   #spotlightLayer.is-centered .sp-arrow { display: none; }
-  .sp-title { font-size: 15px; font-weight: 700; color: var(--evergreen); margin: 0 0 5px; overflow-wrap: anywhere; }
-  .sp-text { font-size: 13.5px; line-height: 1.45; margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; }
+  .sp-title { font-size: 15px; font-weight: 700; color: var(--evergreen); margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .sp-text { font-size: 13.5px; line-height: 1.45; margin: 0 0 12px; overflow-wrap: anywhere; }
+  /* The text is built by renderSpotlightText() in the script: blank line =
+     new paragraph, "- " at the start of a line = bullet, **word** = bold,
+     a bare https:// address = a link showing just the site name. */
+  .sp-text p { margin: 0 0 9px; }
+  .sp-text ul { list-style: none; margin: 0 0 9px; padding: 0; }
+  .sp-text li { position: relative; margin: 0 0 8px; padding-left: 15px; }
+  .sp-text li::before { content: ''; position: absolute; left: 3px; top: 0.55em; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); }
+  .sp-text > :last-child { margin-bottom: 0; }
+  .sp-text strong { color: var(--evergreen); }
+  .sp-text a { color: var(--evergreen); font-weight: 600; text-decoration: underline; }
+  .sp-text a:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
   .sp-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .sp-count { font-size: 11.5px; opacity: 0.65; }
   .sp-actions { display: flex; align-items: center; gap: 6px; }
@@ -4275,7 +4286,7 @@
   <div class="sp-bubble" role="dialog" aria-modal="true" aria-labelledby="spTitle" aria-describedby="spText">
     <div class="sp-arrow is-up"></div>
     <h3 class="sp-title" id="spTitle"></h3>
-    <p class="sp-text" id="spText"></p>
+    <div class="sp-text" id="spText"></div>
     <div class="sp-footer">
       <span class="sp-count" id="spCount"></span>
       <span class="sp-actions">
@@ -9142,11 +9153,64 @@
       arrow.style.left = Math.round(clamp(cx - left - 6, 14, bw - 26)) + 'px';
     }
 
+    // Fills the bubble text from plain text, using DOM nodes only (never
+    // innerHTML), so nothing typed in the admin form can inject markup.
+    //   blank line      -> new paragraph (single line breaks stay line breaks)
+    //   "- " or "• "    -> bullet item
+    //   **word**        -> bold
+    //   https://...     -> tappable link showing just the site name
+    function renderSpotlightText(box, text) {
+      box.textContent = '';
+      function inline(parent, str) {
+        var re = /\*\*([^*]+)\*\*|(https?:\/\/[^\s<>"]+)/g, last = 0, m;
+        while ((m = re.exec(str))) {
+          if (m.index > last) parent.appendChild(document.createTextNode(str.slice(last, m.index)));
+          if (m[1] !== undefined) {
+            var b = document.createElement('strong');
+            b.textContent = m[1];
+            parent.appendChild(b);
+          } else {
+            var url = m[2], tail = '';
+            var t = /[.,;:!?)]+$/.exec(url);
+            if (t) { tail = t[0]; url = url.slice(0, url.length - tail.length); }
+            var label = url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+            var a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = label || url;
+            parent.appendChild(a);
+            if (tail) parent.appendChild(document.createTextNode(tail));
+          }
+          last = m.index + m[0].length;
+        }
+        if (last < str.length) parent.appendChild(document.createTextNode(str.slice(last)));
+      }
+      var lines = String(text || '').split(/\r?\n/), para = null, list = null, i;
+      for (i = 0; i < lines.length; i++) {
+        var line = lines[i].replace(/\s+$/, '');
+        var bullet = /^\s*[-•]\s+(.*)$/.exec(line);
+        if (!line.trim()) { para = null; list = null; continue; }
+        if (bullet) {
+          para = null;
+          if (!list) { list = document.createElement('ul'); box.appendChild(list); }
+          var li = document.createElement('li');
+          inline(li, bullet[1]);
+          list.appendChild(li);
+        } else {
+          list = null;
+          if (!para) { para = document.createElement('p'); box.appendChild(para); }
+          else para.appendChild(document.createElement('br'));
+          inline(para, line.trim());
+        }
+      }
+    }
+
     function render() {
       var item = running.steps[running.index];
       var total = running.steps.length;
       titleEl.textContent = item.step.title;
-      textEl.textContent = item.step.text;
+      renderSpotlightText(textEl, item.step.text);
       countEl.textContent = total > 1 ? ((running.index + 1) + ' of ' + total) : '';
       backBtn.style.display = running.index > 0 ? '' : 'none';
       var last = running.index === total - 1;
@@ -9184,7 +9248,8 @@
       else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
       else if (e.key === 'Tab') {
         // Keep keyboard focus inside the bubble while it is open.
-        var focusables = [skipBtn, backBtn, nextBtn].filter(function(b) { return b.style.display !== 'none'; });
+        var focusables = Array.prototype.slice.call(textEl.querySelectorAll('a'))
+          .concat([skipBtn, backBtn, nextBtn]).filter(function(b) { return b.style.display !== 'none'; });
         var idx = focusables.indexOf(document.activeElement);
         e.preventDefault();
         var nextIdx = e.shiftKey ? (idx <= 0 ? focusables.length - 1 : idx - 1) : (idx + 1) % focusables.length;
