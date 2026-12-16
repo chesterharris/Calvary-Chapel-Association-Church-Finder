@@ -3306,6 +3306,111 @@
     .mp-row-promote-in, .mp-list.mp-list-bounce { animation: none; }
   }
 
+  /* ---- Admin-only slot-machine pull-down (phones) ----
+     See runMobilePickerSlots. A dark "cabinet" with three reels sits at the
+     top of the list; the reels spin and stop on the three highest-ranked
+     pastors on air right now (a gold star "wildcard" fills any empty
+     reel). Each reel is a vertical strip of square tiles cut from one
+     small sprite image (5 across, 2 down, ranks 1-10 in reading order), so
+     one cached file serves every tile and every face chip. A tile is as
+     tall as its reel is wide, so the strip can be moved in percentages. */
+  .mp-tile, .mp-face {
+    background-image: url('/pastors/pastors-sprite.jpg?v=1');
+    background-repeat: no-repeat;
+  }
+  .mp-slot {
+    margin: 0 0 14px;
+    padding: 10px 10px 9px;
+    border-radius: 14px;
+    border: 2px solid var(--brass);
+    background: linear-gradient(180deg, #27402f 0%, var(--ink) 100%);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 0 0 2px rgba(242, 199, 110, 0.22);
+    text-align: center;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  .mp-slot-title {
+    margin: 0 0 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #f2c76e;
+  }
+  .mp-slot-reels, .mp-slot-names { display: flex; justify-content: center; gap: 8px; }
+  .mp-reel {
+    width: min(92px, 26vw);
+    aspect-ratio: 1 / 1;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+    box-shadow: 0 0 0 2px #f2c76e, 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+  /* Soft shading at the top and bottom edge of every window, so the tiles
+     look like they roll around a drum. */
+  .mp-reel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 9px 10px -7px rgba(0, 0, 0, 0.6), inset 0 -9px 10px -7px rgba(0, 0, 0, 0.6);
+  }
+  .mp-reel-strip { will-change: transform; }
+  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 500% 200%; }
+  .mp-tile-wild {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 40%, #c9a95e 0%, var(--brass) 70%);
+    color: var(--paper);
+    line-height: 1;
+  }
+  .mp-tile-wild span { font-size: min(52px, 15vw); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+  .mp-slot-names { margin-top: 6px; }
+  .mp-slot-name {
+    width: min(92px, 26vw);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--paper);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mp-slot-name.is-wild { opacity: 0.55; font-weight: 600; }
+  .mp-slot-sub { margin-top: 5px; font-size: 11.5px; color: var(--paper); opacity: 0.75; }
+  @keyframes mpSlotGlow {
+    0%   { box-shadow: 0 4px 14px rgba(0,0,0,0.28), inset 0 0 0 2px rgba(242,199,110,0.22), 0 0 0 0 rgba(242,199,110,0.0); }
+    40%  { box-shadow: 0 4px 14px rgba(0,0,0,0.28), inset 0 0 0 2px rgba(242,199,110,0.6), 0 0 22px 4px rgba(242,199,110,0.65); }
+    100% { box-shadow: 0 4px 14px rgba(0,0,0,0.28), inset 0 0 0 2px rgba(242,199,110,0.22), 0 0 0 0 rgba(242,199,110,0.0); }
+  }
+  .mp-slot.is-done { animation: mpSlotGlow 900ms ease-out; }
+  /* Station rows in slot mode: they appear after the reels stop (the delay
+     is set inline), and show which pastor is on, with a face chip. */
+  .mp-row-reveal { animation: mpPromoteIn 320ms cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+  .mp-onair {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .mp-face {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-size: 1000% 400%;
+    box-shadow: 0 0 0 2px var(--ring, var(--brass)), 0 0 0 3px rgba(0, 0, 0, 0.25);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mp-slot.is-done, .mp-row-reveal { animation: none; }
+  }
+
   /* ---- "New version available" banner (see the app update check in
      the script) ----
      A slim card along the bottom edge, above everything except the feature
@@ -11930,6 +12035,37 @@
   // whenever the picker closes or opens.
   let mpPromoted = null;
 
+  // ---- Admin slot-machine pull-down: the ten pastors ----
+  // Rank order is the order of this list: #1 Chuck Smith ... #10 Jack Hibbs.
+  // To re-rank, add or swap a pastor, edit this list AND rebuild
+  // public/pastors/pastors-sprite.jpg (tile i of the sprite = entry i,
+  // 5 tiles across, reading order). `needles` are matched (ignoring
+  // capitals) against a station's current title and host text, using full
+  // names only so a different person with the same surname never counts
+  // (a station also has a Karen Pulley). `color` is the tile background,
+  // reused as the ring on that pastor's face chip. Chuck is always black
+  // and Sandy always brick; the rest share the evergreen / brass / paper /
+  // gold tiles. See runMobilePickerSlots.
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=1';
+  const MP_PASTORS = [
+    { name: 'Chuck Smith',  short: 'Chuck', needles: ['chuck smith'],  color: '#0f1311' },
+    { name: 'Sandy Adams',  short: 'Sandy', needles: ['sandy adams'],  color: '#c1562f' },
+    { name: 'David Guzik',  short: 'David', needles: ['david guzik'],  color: '#2f4b3c' },
+    { name: 'Jeff Solwold', short: 'Jeff',  needles: ['jeff solwold'], color: '#a68a4a' },
+    { name: 'Raul Ries',    short: 'Raul',  needles: ['raul ries'],    color: '#f6f4ee' },
+    { name: 'Mike McClure', short: 'Mike',  needles: ['mike mcclure', 'michael mcclure'], color: '#f2c76e' },
+    { name: 'Lloyd Pulley', short: 'Lloyd', needles: ['lloyd pulley'], color: '#2f4b3c' },
+    { name: 'Ryan Ries',    short: 'Ryan',  needles: ['ryan ries'],    color: '#a68a4a' },
+    { name: 'Ken Graves',   short: 'Ken',   needles: ['ken graves'],   color: '#f6f4ee' },
+    { name: 'Jack Hibbs',   short: 'Jack',  needles: ['jack hibbs'],   color: '#f2c76e' }
+  ];
+  const MP_REEL_COUNT = 3;
+  // Each reel stops a little after the one before it.
+  const MP_REEL_STOP_MS = [1500, 2050, 2600];
+  const MP_SPIN_TOTAL_MS = MP_REEL_STOP_MS[MP_REEL_STOP_MS.length - 1];
+  let mpSpinToken = 0;
+  let mpSpritePromise = null;
+
   // Favorites first (A-Z), then everything else (A-Z) - same tiering as
   // the desktop "All Stations" panel. The currently-playing station is
   // NOT special-cased here; it's pulled to the very front separately in
@@ -11990,20 +12126,26 @@
   // below, so a docked station and a plain list entry look and behave
   // identically apart from which container holds them. extraRowClass is
   // for the transient animation classes only (see renderMobileRadioPicker).
-  function buildMobilePickerRowHtml(s, favorites, extraRowClass) {
+  // pastorIdx (optional, admin slot mode only) adds a small "who is on"
+  // line with the pastor's face chip - see MP_PASTORS.
+  function buildMobilePickerRowHtml(s, favorites, extraRowClass, pastorIdx, rowStyle) {
     const isFav = favorites.indexOf(s.id) !== -1;
     const isActive = s.id === currentPlayingId;
     const isAudibly = isActive && !radioAudio.paused;
     const metaHtml = s.cityState
       ? '<div class="mp-meta-divider"></div><div class="mp-meta">' + escapeHtml(s.cityState) + '</div>'
       : '';
-    return '<div class="mp-row' + (isActive ? ' mp-row-active' : '') + (extraRowClass ? ' ' + extraRowClass : '') + '" data-station-id="' + escapeHtml(s.id) + '">' +
+    const onAirHtml = (typeof pastorIdx === 'number' && MP_PASTORS[pastorIdx])
+      ? '<div class="mp-onair"><span class="mp-face" style="' + mpFaceStyle(pastorIdx) + '"></span>' + escapeHtml(MP_PASTORS[pastorIdx].name) + '</div>'
+      : '';
+    return '<div class="mp-row' + (isActive ? ' mp-row-active' : '') + (extraRowClass ? ' ' + extraRowClass : '') + '"' + (rowStyle ? ' style="' + rowStyle + '"' : '') + ' data-station-id="' + escapeHtml(s.id) + '">' +
       '<button type="button" class="mp-playbtn' + (isAudibly ? ' is-playing' : '') + '" tabindex="-1" aria-label="' + (isAudibly ? 'Pause' : 'Play') + ' ' + escapeHtml(s.displayName) + '">' +
         (isAudibly ? MP_PAUSE_SVG : MP_PLAY_SVG) +
       '</button>' +
       '<div class="mp-info">' +
         '<div class="mp-name">' + escapeHtml(s.displayName) + '</div>' +
         '<div class="mp-nowplaying">' + escapeHtml(formatNowPlaying(s)) + '</div>' +
+        onAirHtml +
         metaHtml +
       '</div>' +
       '<button type="button" class="mp-star' + (isFav ? ' favorited' : '') + '" data-fav-name="' + escapeHtml(s.id) + '" title="' + (isFav ? 'Remove from your ticker' : 'Add to your ticker') + '">' +
@@ -12052,18 +12194,35 @@
     if (mpPromoted) mpPromoted.ids.forEach(function(id) { promotedSet[id] = true; });
     const promotedRows = rest.filter(function(s) { return promotedSet[s.id]; });
     const lastPromotedId = promotedRows.length ? promotedRows[promotedRows.length - 1].id : null;
-    const promoLabel = promotedRows.length
+    // Admin slot mode (see runMobilePickerSlots): a reel cabinet replaces
+    // the brass "On now" label, and each promoted row names its pastor.
+    // The reels only SPIN on the pull itself (opts.spin); every later
+    // render (the 60-second refresh, a station tap) just redraws them
+    // stopped, so a refresh never replays the spin.
+    const ranked = !!(mpPromoted && mpPromoted.ranked);
+    const promoLabel = (promotedRows.length && !ranked)
       ? '<div class="mp-promo-label">On now: ' + escapeHtml(mpPromoted.name) + '</div>'
       : '';
-    listEl.innerHTML = promoLabel + rest.map(function(s) {
+    const slotHtml = ranked ? buildMobilePickerSlotHtml(mpPromoted, !!opts.spin) : '';
+    let revealIndex = 0;
+    listEl.innerHTML = slotHtml + promoLabel + rest.map(function(s) {
       const classes = [];
+      let rowStyle = '';
       if (opts.returningStationId && s.id === opts.returningStationId) classes.push('mp-row-entering');
       if (promotedSet[s.id]) {
         classes.push('mp-row-promoted');
         if (s.id === lastPromotedId) classes.push('mp-row-promoted-last');
-        if (opts.promoteEntering) classes.push('mp-row-promote-in');
+        if (opts.promoteEntering && opts.spin && ranked) {
+          // Hidden until the reels have stopped, then they slide in one
+          // after another.
+          classes.push('mp-row-reveal');
+          rowStyle = 'animation-delay:' + (MP_SPIN_TOTAL_MS - 150 + Math.min(revealIndex, 6) * 70) + 'ms';
+          revealIndex++;
+        } else if (opts.promoteEntering) {
+          classes.push('mp-row-promote-in');
+        }
       }
-      return buildMobilePickerRowHtml(s, favorites, classes.join(' '));
+      return buildMobilePickerRowHtml(s, favorites, classes.join(' '), (ranked && promotedSet[s.id]) ? mpPromoted.who[s.id] : undefined, rowStyle);
     }).join('');
   }
 
@@ -12072,10 +12231,14 @@
     mpPromoted = null;
     renderMobileRadioPicker();
     document.body.classList.add('mobile-picker-open');
+    // Admins only: start fetching the pastor pictures now, so the first
+    // pull-down spins with the faces already there.
+    if (window.isAdmin) mpLoadSprite();
   }
 
   function closeMobileRadioPicker() {
     mpPromoted = null;
+    mpSpinToken++; // cancels any spin timers still waiting to fire
     // Drop any confetti still in flight so it can't be sitting there the
     // next time the picker opens.
     const strayConfetti = document.querySelector('#mobileRadioPicker .mp-confetti');
@@ -12793,6 +12956,18 @@
   // only ever REMOVES stations whose program no longer matches.
   function pruneMobilePickerPromoted() {
     if (!mpPromoted) return;
+    if (mpPromoted.ranked) {
+      // Admin slot mode: a station stays while it still plays the same
+      // pastor it was promoted for. The reels themselves stay as they were
+      // stopped; the cabinet goes away when no promoted station is left.
+      mpPromoted.ids = mpPromoted.ids.filter(function(id) {
+        const s = radioStations.find(function(x) { return x.id === id; });
+        const p = mpPromoted.who[id];
+        return !!(s && MP_PASTORS[p] && MP_PASTORS[p].needles.some(function(n) { return mobilePickerStationMatches(s, n); }));
+      });
+      if (!mpPromoted.ids.length) mpPromoted = null;
+      return;
+    }
     const needle = mpPromoted.name.toLowerCase();
     mpPromoted.ids = mpPromoted.ids.filter(function(id) {
       const s = radioStations.find(function(x) { return x.id === id; });
@@ -12868,6 +13043,160 @@
     requestAnimationFrame(frame);
   }
 
+  // ---- Admin slot-machine version of the pull-down ----
+  //
+  // Same gesture, admins only (the public still gets the Chuck Smith /
+  // Sandy Adams version above until it is decided to open this one up).
+  // Rules:
+  //  * Ten ranked pastors (MP_PASTORS). Every pastor with a program on any
+  //    station right now counts as on air.
+  //  * Stations are listed in pastor-rank order (a station playing two of
+  //    them goes by the higher-ranked one); within one pastor, favorites
+  //    first, then A-Z - the picker's usual order. The docked (playing)
+  //    station stays in the dock, but still counts for the reels.
+  //  * Three reels spin and stop, left to right, on the three highest
+  //    ranked pastors on air. Fewer than three: a gold-star wildcard fills
+  //    the empty reels. Four or more: only the top three are on the reels;
+  //    the rest are still listed under them, each station labelled with its
+  //    pastor.
+  //  * Nobody on air: only the little bounce, nothing else changes.
+  //  * Every pull spins again (even with the same result), but a pull while
+  //    the reels are still turning is ignored.
+  //  * Nothing extra is fetched from the Worker: it reads the same station
+  //    list the picker already has. The only new request is one small
+  //    cached image (the sprite), and only for admins.
+  let mpSpinBusyUntil = 0;
+
+  function mpFaceStyle(i) {
+    const col = i % 5;
+    const row = Math.floor(i / 5);
+    // The chip shows the head, zoomed 2x from the tile's own centre.
+    const x = ((2 * col + 0.5) / 9 * 100).toFixed(2);
+    const y = ((2 * row + 0.44) / 3 * 100).toFixed(2);
+    return '--ring:' + MP_PASTORS[i].color + ';background-color:' + MP_PASTORS[i].color + ';background-position:' + x + '% ' + y + '%';
+  }
+
+  function mpTileHtml(i) {
+    if (i < 0) return '<div class="mp-tile mp-tile-wild"><span>&#9733;</span></div>';
+    const col = i % 5;
+    const row = Math.floor(i / 5);
+    return '<div class="mp-tile" style="background-color:' + MP_PASTORS[i].color + ';background-position:' + (col * 25) + '% ' + (row * 100) + '%"></div>';
+  }
+
+  // The cabinet. spin=true builds long strips of random faces ending on the
+  // result (the spin is then started by mpStartSlotSpin); spin=false is the
+  // stopped state: one tile per reel.
+  function buildMobilePickerSlotHtml(state, spin) {
+    let reelsHtml = '';
+    let namesHtml = '';
+    for (let k = 0; k < MP_REEL_COUNT; k++) {
+      const p = state.reels[k];
+      const finalTile = mpTileHtml(p);
+      let strip;
+      if (spin) {
+        const n = 20 + k * 8;
+        let tiles = '';
+        for (let t = 0; t < n - 1; t++) tiles += mpTileHtml(Math.floor(Math.random() * MP_PASTORS.length));
+        strip = '<div class="mp-reel-strip" data-spin="1" data-n="' + n + '">' + tiles + finalTile + '</div>';
+      } else {
+        strip = '<div class="mp-reel-strip">' + finalTile + '</div>';
+      }
+      const label = p >= 0 ? MP_PASTORS[p].name : 'Wildcard';
+      reelsHtml += '<div class="mp-reel" role="img" aria-label="' + escapeHtml(label) + '">' + strip + '</div>';
+      namesHtml += '<span class="mp-slot-name' + (p < 0 ? ' is-wild' : '') + '">' + escapeHtml(p >= 0 ? MP_PASTORS[p].short : 'Wildcard') + '</span>';
+    }
+    const more = Math.max(0, state.pastors.length - MP_REEL_COUNT);
+    const sub = state.ids.length + (state.ids.length === 1 ? ' station' : ' stations') + ' on air now' +
+      (more ? ' · +' + more + ' more ' + (more === 1 ? 'pastor' : 'pastors') + ' below' : '');
+    return '<div class="mp-slot" role="group" aria-label="Pastors on the air now">' +
+      '<div class="mp-slot-title">On the air now</div>' +
+      '<div class="mp-slot-reels">' + reelsHtml + '</div>' +
+      '<div class="mp-slot-names">' + namesHtml + '</div>' +
+      '<div class="mp-slot-sub">' + escapeHtml(sub) + '</div>' +
+    '</div>';
+  }
+
+  // Which of the ten are on air: { who: {stationId: best pastor index},
+  // pastors: [indexes of every pastor on air, best rank first] }.
+  function mpFindRankedPastors() {
+    const who = {};
+    const onAir = {};
+    radioStations.forEach(function(s) {
+      for (let i = 0; i < MP_PASTORS.length; i++) {
+        const hit = MP_PASTORS[i].needles.some(function(n) { return mobilePickerStationMatches(s, n); });
+        if (!hit) continue;
+        if (who[s.id] === undefined) who[s.id] = i; // first hit = best rank
+        onAir[i] = true;
+      }
+    });
+    const pastors = Object.keys(onAir).map(Number).sort(function(a, b) { return a - b; });
+    return { who: who, pastors: pastors };
+  }
+
+  // Resolves once the sprite is cached (or failed, or 2.5 s passed - the
+  // tiles carry their background color, so nothing breaks without it).
+  function mpLoadSprite() {
+    if (!mpSpritePromise) {
+      mpSpritePromise = new Promise(function(resolve) {
+        const img = new Image();
+        let done = false;
+        const finish = function() { if (!done) { done = true; resolve(); } };
+        img.onload = finish;
+        img.onerror = finish;
+        setTimeout(finish, 2500);
+        img.src = MP_SPRITE_URL;
+      });
+    }
+    return mpSpritePromise;
+  }
+
+  function mpStartSlotSpin(token) {
+    const listEl = document.getElementById('mpList');
+    const strips = listEl.querySelectorAll('.mp-reel-strip[data-spin]');
+    void listEl.offsetWidth; // lay the strips out at the start before moving them
+    Array.prototype.forEach.call(strips, function(st, k) {
+      const n = Number(st.dataset.n);
+      st.style.transition = 'transform ' + MP_REEL_STOP_MS[k] + 'ms cubic-bezier(0.15, 0.8, 0.25, 1.03)';
+      st.style.transform = 'translateY(' + (-((n - 1) / n) * 100).toFixed(4) + '%)';
+      // A tiny tick per reel on phones that allow it (not iPhones).
+      setTimeout(function() {
+        if (token !== mpSpinToken) return;
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+      }, MP_REEL_STOP_MS[k]);
+    });
+    setTimeout(function() {
+      if (token !== mpSpinToken) return;
+      const slot = listEl.querySelector('.mp-slot');
+      if (slot) slot.classList.add('is-done');
+      launchMobilePickerConfetti();
+    }, MP_SPIN_TOTAL_MS);
+  }
+
+  function runMobilePickerSlots() {
+    if (Date.now() < mpSpinBusyUntil) return;
+    if (!radioStations || !radioStations.length) { bounceMobilePickerList(); return; }
+    const found = mpFindRankedPastors();
+    if (!found.pastors.length) { bounceMobilePickerList(); return; }
+
+    const base = (mobilePickerFrozenOrder || computeMobilePickerBaseOrder()).slice();
+    radioStations.forEach(function(s) { if (base.indexOf(s.id) === -1) base.push(s.id); });
+    const ids = base.filter(function(id) { return found.who[id] !== undefined; });
+    ids.sort(function(a, b) { return found.who[a] - found.who[b]; }); // stable: keeps favorites/A-Z within a pastor
+    const reels = [];
+    for (let k = 0; k < MP_REEL_COUNT; k++) reels.push(k < found.pastors.length ? found.pastors[k] : -1);
+
+    const token = ++mpSpinToken;
+    mpSpinBusyUntil = Date.now() + MP_SPIN_TOTAL_MS + 400;
+    mpLoadSprite().then(function() {
+      if (token !== mpSpinToken || !document.body.classList.contains('mobile-picker-open')) return;
+      mpPromoted = { name: 'On air now', ranked: true, ids: ids, who: found.who, pastors: found.pastors, reels: reels };
+      const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      renderMobileRadioPicker({ promoteEntering: true, spin: !reduce });
+      document.getElementById('mpList').scrollTop = 0;
+      if (!reduce) mpStartSlotSpin(token);
+    });
+  }
+
   function runMobilePickerPromote() {
     if (!radioStations || !radioStations.length) { bounceMobilePickerList(); return; }
     let foundName = null;
@@ -12928,7 +13257,12 @@
       const fire = tracking && bestPull >= MP_PULL_THRESHOLD_PX;
       tracking = false;
       bestPull = 0;
-      if (fire) runMobilePickerPromote();
+      if (fire) {
+        // Admins get the ranked slot-machine version; everyone else keeps
+        // the Chuck Smith / Sandy Adams one.
+        if (window.isAdmin) runMobilePickerSlots();
+        else runMobilePickerPromote();
+      }
     }, { passive: true });
     listEl.addEventListener('touchcancel', function() { tracking = false; bestPull = 0; }, { passive: true });
   })();
