@@ -3367,6 +3367,31 @@
   }
   .mp-tile-wild span { font-size: min(52px, 15vw); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
   .mp-slot-names { margin-top: 6px; }
+  .mp-reel.is-tappable, .mp-slot-name.is-tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mp-reel.is-tappable { transition: transform 90ms ease-out; }
+  .mp-reel.is-tappable:active { transform: scale(0.95); }
+  /* Little play badge in the corner of each face: this is what says
+     "tap me". Hidden while the reels are still turning. */
+  .mp-reel-play {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(15, 19, 17, 0.82);
+    box-shadow: 0 0 0 1.5px #f2c76e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #f2c76e;
+    z-index: 2;
+    pointer-events: none;
+    transition: opacity 220ms ease-out;
+  }
+  .mp-reel-play svg { width: 13px; height: 13px; margin-left: 1px; }
+  .mp-slot.is-pending .mp-reel-play, .mp-slot.is-pending .mp-slot-hint { opacity: 0; }
+  .mp-slot-hint { margin-top: 3px; font-size: 11px; color: #f2c76e; opacity: 0.9; transition: opacity 220ms ease-out; }
   .mp-slot-name {
     width: min(92px, 26vw);
     font-size: 12px;
@@ -12231,9 +12256,9 @@
     mpPromoted = null;
     renderMobileRadioPicker();
     document.body.classList.add('mobile-picker-open');
-    // Admins only: start fetching the pastor pictures now, so the first
-    // pull-down spins with the faces already there.
-    if (window.isAdmin) mpLoadSprite();
+    // Start fetching the pastor pictures now (one small cached image), so
+    // the first pull-down spins with the faces already there.
+    mpLoadSprite();
   }
 
   function closeMobileRadioPicker() {
@@ -12894,6 +12919,11 @@
       refreshRadioTickerForFavoritesChange();
       return;
     }
+    const faceTap = e.target.closest('[data-mp-pastor]');
+    if (faceTap) {
+      mpPlayPastor(Number(faceTap.getAttribute('data-mp-pastor')));
+      return;
+    }
     const row = e.target.closest('.mp-row');
     if (!row) return;
     const id = row.getAttribute('data-station-id');
@@ -13102,17 +13132,25 @@
         strip = '<div class="mp-reel-strip">' + finalTile + '</div>';
       }
       const label = p >= 0 ? MP_PASTORS[p].name : 'Wildcard';
-      reelsHtml += '<div class="mp-reel" role="img" aria-label="' + escapeHtml(label) + '">' + strip + '</div>';
-      namesHtml += '<span class="mp-slot-name' + (p < 0 ? ' is-wild' : '') + '">' + escapeHtml(p >= 0 ? MP_PASTORS[p].short : 'Wildcard') + '</span>';
+      if (p >= 0) {
+        // Tapping a face plays the first station that pastor is on (see mpPlayPastor).
+        reelsHtml += '<div class="mp-reel is-tappable" role="button" tabindex="0" data-mp-pastor="' + p + '" aria-label="Play a station with ' + escapeHtml(label) + '">' + strip +
+          '<span class="mp-reel-play" aria-hidden="true">' + MP_PLAY_SVG + '</span></div>';
+        namesHtml += '<span class="mp-slot-name is-tappable" data-mp-pastor="' + p + '">' + escapeHtml(MP_PASTORS[p].short) + '</span>';
+      } else {
+        reelsHtml += '<div class="mp-reel" role="img" aria-label="Wildcard">' + strip + '</div>';
+        namesHtml += '<span class="mp-slot-name is-wild">Wildcard</span>';
+      }
     }
     const more = Math.max(0, state.pastors.length - MP_REEL_COUNT);
     const sub = state.ids.length + (state.ids.length === 1 ? ' station' : ' stations') + ' on air now' +
       (more ? ' · +' + more + ' more ' + (more === 1 ? 'pastor' : 'pastors') + ' below' : '');
-    return '<div class="mp-slot" role="group" aria-label="Pastors on the air now">' +
+    return '<div class="mp-slot' + (spin ? ' is-pending' : '') + '" role="group" aria-label="Pastors on the air now">' +
       '<div class="mp-slot-title">On the air now</div>' +
       '<div class="mp-slot-reels">' + reelsHtml + '</div>' +
       '<div class="mp-slot-names">' + namesHtml + '</div>' +
       '<div class="mp-slot-sub">' + escapeHtml(sub) + '</div>' +
+      '<div class="mp-slot-hint">Tap a face to listen &middot; or pick a station below</div>' +
     '</div>';
   }
 
@@ -13150,6 +13188,35 @@
     return mpSpritePromise;
   }
 
+  // Tap on a pastor's face (or name) under the reels: play the first
+  // station he is on - the one listed first under him in the rows below
+  // (favorites, then A-Z). It goes through the station row's own click, so
+  // it behaves exactly like tapping that row (it moves up to Now Playing).
+  function mpPlayPastor(i) {
+    if (!mpPromoted || !mpPromoted.ranked || !(i >= 0) || !MP_PASTORS[i]) return;
+    if (Date.now() < mpSpinBusyUntil) return; // reels still turning
+    const byId = {};
+    radioStations.forEach(function(s) { byId[s.id] = s; });
+    const matches = function(id) {
+      const st = byId[id];
+      return !!st && MP_PASTORS[i].needles.some(function(n) { return mobilePickerStationMatches(st, n); });
+    };
+    // Already listening to one of his stations: leave it playing (or
+    // resume it if paused) rather than jumping to a different one.
+    let targetId = null;
+    if (currentPlayingId && matches(currentPlayingId)) {
+      if (!radioAudio.paused) return;
+      targetId = currentPlayingId;
+    }
+    if (!targetId) {
+      targetId = mpPromoted.ids.find(function(id) { return mpPromoted.who[id] === i && byId[id]; }) ||
+                 mpPromoted.ids.find(matches) || null;
+    }
+    if (!targetId) return;
+    const row = document.querySelector('#mobileRadioPicker .mp-row[data-station-id="' + CSS.escape(targetId) + '"]');
+    if (row) row.click();
+  }
+
   function mpStartSlotSpin(token) {
     const listEl = document.getElementById('mpList');
     const strips = listEl.querySelectorAll('.mp-reel-strip[data-spin]');
@@ -13167,7 +13234,7 @@
     setTimeout(function() {
       if (token !== mpSpinToken) return;
       const slot = listEl.querySelector('.mp-slot');
-      if (slot) slot.classList.add('is-done');
+      if (slot) { slot.classList.remove('is-pending'); slot.classList.add('is-done'); }
       launchMobilePickerConfetti();
     }, MP_SPIN_TOTAL_MS);
   }
@@ -13258,10 +13325,8 @@
       tracking = false;
       bestPull = 0;
       if (fire) {
-        // Admins get the ranked slot-machine version; everyone else keeps
-        // the Chuck Smith / Sandy Adams one.
-        if (window.isAdmin) runMobilePickerSlots();
-        else runMobilePickerPromote();
+        // The ranked slot-machine search (all ten pastors) - public.
+        runMobilePickerSlots();
       }
     }, { passive: true });
     listEl.addEventListener('touchcancel', function() { tracking = false; bestPull = 0; }, { passive: true });
