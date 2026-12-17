@@ -4019,8 +4019,29 @@
   .sp-step-block textarea { min-height: 64px; resize: vertical; }
   .sp-hint { font-size: 11.5px; opacity: 0.7; line-height: 1.4; margin: 0 0 10px; }
 
+
+  /* ---- Appearance switch (phone menu row + desktop header button) ---- */
+  .hamburger-menu-theme {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font-size: 14px; color: var(--text);
+  }
+  .hamburger-menu-theme .hamburger-menu-label { flex: 1; }
+  .theme-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; flex-shrink: 0; }
+  .theme-seg-btn {
+    background: none; border: none; border-right: 1px solid var(--line);
+    color: var(--text); font-size: 12px; padding: 6px 9px; cursor: pointer;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  .theme-seg-btn:last-child { border-right: none; }
+  .theme-seg-btn.is-active { background: var(--evergreen); color: #f6f4ee; font-weight: 700; }
+
   /* ============ Dark mode (follows the phone's light/dark setting) ============ */
-  @media (prefers-color-scheme: dark) {
+</style>
+<!-- Dark colors. The media attribute below is what makes the dark look follow the
+     phone/computer setting; the theme script right after this block changes it when the
+     visitor picks Light or Dark by hand (menu on phones, header button on desktop). -->
+<style id="darkTheme" media="(prefers-color-scheme: dark)">
   :root {
     --surface: #2d2b25;
     --text: #e8e6de;
@@ -4145,9 +4166,32 @@
   /* Form fields. */
   input::placeholder, textarea::placeholder { color: #9a968a; }
   select, input, textarea { color-scheme: dark; }
-
-  }
 </style>
+<script>
+/* Light / Dark / Auto choice. Runs before the page paints so there is no flash.
+   "auto" (the default) = follow the device setting. The choice is remembered in this
+   browser only (localStorage key ccaTheme). */
+(function () {
+  var KEY = 'ccaTheme';
+  function saved() { try { var v = localStorage.getItem(KEY); return (v === 'light' || v === 'dark') ? v : 'auto'; } catch (e) { return 'auto'; } }
+  function apply(mode) {
+    var dark = document.getElementById('darkTheme');
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    if (dark) dark.media = mode === 'dark' ? 'all' : (mode === 'light' ? 'not all' : '(prefers-color-scheme: dark)');
+    document.documentElement.style.colorScheme = mode === 'auto' ? '' : mode;
+    if (meta) meta.content = mode === 'auto' ? 'light dark' : mode;
+    document.documentElement.setAttribute('data-theme', mode);
+  }
+  window.ccaGetTheme = saved;
+  window.ccaSetTheme = function (mode) {
+    if (mode !== 'light' && mode !== 'dark') mode = 'auto';
+    try { if (mode === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, mode); } catch (e) {}
+    apply(mode);
+    document.dispatchEvent(new CustomEvent('ccathemechange', { detail: mode }));
+  };
+  apply(saved());
+})();
+</script>
 </head>
 <body class="">
 <div id="app">
@@ -4178,6 +4222,7 @@
       <button id="btnFeedback" class="btn btn-outline" title="Send feedback or report an issue">Feedback</button>
       <button id="btnLiveDebug" class="btn btn-outline" style="display:none;" title="Admin-only: live-check diagnostics">🛠️ Live Debug</button>
       <button id="btnProgramSchedule" class="btn btn-outline" style="display:none;" title="Weekly schedule of recurring church Bible studies and programs">📅 Weekly Schedule</button>
+      <button id="btnTheme" class="btn btn-outline" title="Switch between Auto, Light and Dark appearance">🌓 Auto</button>
       <span id="adminArea" class="admin-area">
         <a href="#" id="adminSignInLink" class="admin-link">Admin</a>
         <span id="adminBadge" class="admin-badge" style="display:none;">Admin ✓ <a href="#" id="adminSignOutLink" class="admin-link admin-signout">Sign out</a></span>
@@ -4219,6 +4264,15 @@
         <span class="hamburger-menu-icon" aria-hidden="true">📲</span>
         <span class="hamburger-menu-label">Add to Home Screen</span>
       </button>
+      <div class="hamburger-menu-theme" role="group" aria-label="Appearance">
+        <span class="hamburger-menu-icon" aria-hidden="true">🌓</span>
+        <span class="hamburger-menu-label">Appearance</span>
+        <span class="theme-seg">
+          <button type="button" class="theme-seg-btn" data-theme-choice="auto">Auto</button>
+          <button type="button" class="theme-seg-btn" data-theme-choice="light">Light</button>
+          <button type="button" class="theme-seg-btn" data-theme-choice="dark">Dark</button>
+        </span>
+      </div>
       <!-- Admin-only rows below - hidden by default (see the inline
            style="display:none" the same way #btnLiveDebug is), shown only
            once setAdminUiState(true) runs (see initAdminGate/the sign-in
@@ -12535,6 +12589,28 @@
   function isMobileHeaderBreakpoint() {
     return window.matchMedia(MOBILE_HEADER_BREAKPOINT).matches;
   }
+
+  // ---- Appearance (Auto / Light / Dark) - see the theme script in <head> ----
+  function updateThemeUi() {
+    const mode = window.ccaGetTheme ? window.ccaGetTheme() : 'auto';
+    document.querySelectorAll('.theme-seg-btn').forEach(function(b) {
+      const on = b.getAttribute('data-theme-choice') === mode;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const t = document.getElementById('btnTheme');
+    if (t) t.textContent = '\uD83C\uDF13 ' + (mode === 'auto' ? 'Auto' : mode === 'light' ? 'Light' : 'Dark');
+  }
+  document.querySelectorAll('.theme-seg-btn').forEach(function(b) {
+    b.addEventListener('click', function() { window.ccaSetTheme(b.getAttribute('data-theme-choice')); });
+  });
+  document.getElementById('btnTheme').addEventListener('click', function() {
+    const order = ['auto', 'light', 'dark'];
+    const cur = window.ccaGetTheme();
+    window.ccaSetTheme(order[(order.indexOf(cur) + 1) % 3]);
+  });
+  document.addEventListener('ccathemechange', updateThemeUi);
+  updateThemeUi();
 
   const hamburgerBtn = document.getElementById('hamburgerBtn');
   const hamburgerMenu = document.getElementById('hamburgerMenu');
