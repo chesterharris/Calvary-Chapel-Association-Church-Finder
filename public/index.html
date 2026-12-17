@@ -3315,7 +3315,7 @@
      one cached file serves every tile and every face chip. A tile is as
      tall as its reel is wide, so the strip can be moved in percentages. */
   .mp-tile, .mp-face {
-    background-image: url('/pastors/pastors-sprite.jpg?v=1');
+    background-image: url('/pastors/pastors-sprite.jpg?v=3');
     background-repeat: no-repeat;
   }
   .mp-slot {
@@ -3356,7 +3356,7 @@
     box-shadow: inset 0 9px 10px -7px rgba(0, 0, 0, 0.6), inset 0 -9px 10px -7px rgba(0, 0, 0, 0.6);
   }
   .mp-reel-strip { will-change: transform; }
-  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 500% 200%; }
+  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 300%; }
   .mp-tile-wild {
     display: flex;
     align-items: center;
@@ -3429,7 +3429,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background-size: 1000% 400%;
+    background-size: 1400% 600%;
     box-shadow: 0 0 0 2px var(--ring, var(--brass)), 0 0 0 3px rgba(0, 0, 0, 0.25);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -12071,18 +12071,33 @@
   // reused as the ring on that pastor's face chip. Chuck is always black
   // and Sandy always brick; the rest share the evergreen / brass / paper /
   // gold tiles. See runMobilePickerSlots.
-  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=1';
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=3';
+  // The sprite is a grid of square tiles, MP_SPRITE_COLS across, in rank order.
+  const MP_SPRITE_COLS = 7;
+  const MP_SPRITE_ROWS = 3; // ceil(pastors / cols)
   const MP_PASTORS = [
-    { name: 'Chuck Smith',  short: 'Chuck', needles: ['chuck smith'],  color: '#0f1311' },
-    { name: 'Sandy Adams',  short: 'Sandy', needles: ['sandy adams'],  color: '#c1562f' },
-    { name: 'David Guzik',  short: 'David', needles: ['david guzik'],  color: '#2f4b3c' },
-    { name: 'Jeff Solwold', short: 'Jeff',  needles: ['jeff solwold'], color: '#a68a4a' },
-    { name: 'Raul Ries',    short: 'Raul',  needles: ['raul ries'],    color: '#f6f4ee' },
-    { name: 'Mike McClure', short: 'Mike',  needles: ['mike mcclure', 'michael mcclure'], color: '#f2c76e' },
-    { name: 'Lloyd Pulley', short: 'Lloyd', needles: ['lloyd pulley'], color: '#2f4b3c' },
-    { name: 'Ryan Ries',    short: 'Ryan',  needles: ['ryan ries'],    color: '#a68a4a' },
-    { name: 'Ken Graves',   short: 'Ken',   needles: ['ken graves'],   color: '#f6f4ee' },
-    { name: 'Jack Hibbs',   short: 'Jack',  needles: ['jack hibbs'],   color: '#f2c76e' }
+    { name: 'Chuck Smith',    short: 'Chuck', needles: ['chuck smith'],  color: '#0f1311' },
+    { name: 'Sandy Adams',    short: 'Sandy', needles: ['sandy adams'],  color: '#c1562f' },
+    { name: 'David Guzik',    short: 'David', needles: ['david guzik'],  color: '#2f4b3c' },
+    { name: 'Jeff Solwold',   short: 'Jeff',  needles: ['jeff solwold'], color: '#a68a4a' },
+    { name: 'Raul Ries',      short: 'Raul',  needles: ['raul ries'],    color: '#f6f4ee' },
+    { name: 'Mike McClure',   short: 'Mike',  needles: ['mike mcclure', 'michael mcclure'], color: '#f2c76e' },
+    { name: 'Lloyd Pulley',   short: 'Lloyd', needles: ['lloyd pulley'], color: '#2f4b3c' },
+    { name: 'Ryan Ries',      short: 'Ryan',  needles: ['ryan ries'],    color: '#a68a4a' },
+    { name: 'Ken Graves',     short: 'Ken',   needles: ['ken graves', 'godsword'], color: '#f6f4ee' },
+    { name: 'Jack Hibbs',     short: 'Jack',  needles: ['jack hibbs'],   color: '#f2c76e' },
+    { name: 'Dave Love',      short: 'Dave',  needles: ['dave love'],    color: '#2f4b3c' },
+    { name: 'Gary Hamrick',   short: 'Gary',  needles: ['gary hamrick'], color: '#a68a4a' },
+    { name: 'Mike MacIntosh', short: 'Mike',  needles: ['mike macintosh', 'michael macintosh'], color: '#f6f4ee' },
+    { name: 'Tony Clark',     short: 'Tony',  needles: ['tony clark'],   color: '#f2c76e' },
+    // Schedules spell it Courson; Coursen is kept as a second spelling.
+    { name: 'Jon Courson',    short: 'Jon',   needles: ['jon courson', 'jon coursen', 'john courson', 'searchlight'], color: '#2f4b3c' },
+    { name: 'Greg Laurie',    short: 'Greg',  needles: ['greg laurie'],  color: '#a68a4a' },
+    { name: 'Jeff Johnson',   short: 'Jeff',  needles: ['jeff johnson'], color: '#f6f4ee' },
+    { name: 'John Randall',   short: 'John',  needles: ['john randall'], color: '#f2c76e' },
+    { name: 'Skip Heitzig',   short: 'Skip',  needles: ['skip heitzig'], color: '#2f4b3c' },
+    { name: 'Joe Focht',      short: 'Joe',   needles: ['joe focht'],    color: '#a68a4a' },
+    { name: 'Dave Rolph',     short: 'Dave',  needles: ['dave rolph'],   color: '#f6f4ee' }
   ];
   const MP_REEL_COUNT = 3;
   // Each reel stops a little after the one before it.
@@ -13098,19 +13113,19 @@
   let mpSpinBusyUntil = 0;
 
   function mpFaceStyle(i) {
-    const col = i % 5;
-    const row = Math.floor(i / 5);
+    const col = i % MP_SPRITE_COLS;
+    const row = Math.floor(i / MP_SPRITE_COLS);
     // The chip shows the head, zoomed 2x from the tile's own centre.
-    const x = ((2 * col + 0.5) / 9 * 100).toFixed(2);
-    const y = ((2 * row + 0.44) / 3 * 100).toFixed(2);
+    const x = ((2 * col + 0.5) / (2 * MP_SPRITE_COLS - 1) * 100).toFixed(2);
+    const y = ((2 * row + 0.44) / (2 * MP_SPRITE_ROWS - 1) * 100).toFixed(2);
     return '--ring:' + MP_PASTORS[i].color + ';background-color:' + MP_PASTORS[i].color + ';background-position:' + x + '% ' + y + '%';
   }
 
   function mpTileHtml(i) {
     if (i < 0) return '<div class="mp-tile mp-tile-wild"><span>&#9733;</span></div>';
-    const col = i % 5;
-    const row = Math.floor(i / 5);
-    return '<div class="mp-tile" style="background-color:' + MP_PASTORS[i].color + ';background-position:' + (col * 25) + '% ' + (row * 100) + '%"></div>';
+    const col = i % MP_SPRITE_COLS;
+    const row = Math.floor(i / MP_SPRITE_COLS);
+    return '<div class="mp-tile" style="background-color:' + MP_PASTORS[i].color + ';background-position:' + (col * 100 / (MP_SPRITE_COLS - 1)).toFixed(3) + '% ' + (row * 100 / (MP_SPRITE_ROWS - 1)).toFixed(3) + '%"></div>';
   }
 
   // The cabinet. spin=true builds long strips of random faces ending on the
@@ -13119,6 +13134,16 @@
   function buildMobilePickerSlotHtml(state, spin) {
     let reelsHtml = '';
     let namesHtml = '';
+    // Two pastors on one spin can share a first name (Mike, Jeff, Dave);
+    // then the captions get a last initial.
+    const captionOf = function(pi) {
+      const twins = state.reels.filter(function(o) { return o >= 0 && o !== pi && MP_PASTORS[o].short === MP_PASTORS[pi].short; });
+      if (!twins.length) return MP_PASTORS[pi].short;
+      const last = function(o) { return MP_PASTORS[o].name.split(' ').pop(); };
+      let n = 1; // shortest start of the last name that tells them apart (S., Mc., Ma.)
+      while (n < last(pi).length && twins.some(function(o) { return last(o).slice(0, n).toLowerCase() === last(pi).slice(0, n).toLowerCase(); })) n++;
+      return MP_PASTORS[pi].short + ' ' + last(pi).slice(0, n) + '.';
+    };
     for (let k = 0; k < MP_REEL_COUNT; k++) {
       const p = state.reels[k];
       const finalTile = mpTileHtml(p);
@@ -13136,7 +13161,7 @@
         // Tapping a face plays the first station that pastor is on (see mpPlayPastor).
         reelsHtml += '<div class="mp-reel is-tappable" role="button" tabindex="0" data-mp-pastor="' + p + '" aria-label="Play a station with ' + escapeHtml(label) + '">' + strip +
           '<span class="mp-reel-play" aria-hidden="true">' + MP_PLAY_SVG + '</span></div>';
-        namesHtml += '<span class="mp-slot-name is-tappable" data-mp-pastor="' + p + '">' + escapeHtml(MP_PASTORS[p].short) + '</span>';
+        namesHtml += '<span class="mp-slot-name is-tappable" data-mp-pastor="' + p + '">' + escapeHtml(captionOf(p)) + '</span>';
       } else {
         reelsHtml += '<div class="mp-reel" role="img" aria-label="Wildcard">' + strip + '</div>';
         namesHtml += '<span class="mp-slot-name is-wild">Wildcard</span>';
