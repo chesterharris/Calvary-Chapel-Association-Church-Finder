@@ -13142,7 +13142,8 @@
         namesHtml += '<span class="mp-slot-name is-wild">Wildcard</span>';
       }
     }
-    const more = Math.max(0, state.pastors.length - MP_REEL_COUNT);
+    const shownCount = state.reels.filter(function(i) { return i >= 0; }).length;
+    const more = Math.max(0, state.pastors.length - shownCount);
     const sub = state.ids.length + (state.ids.length === 1 ? ' station' : ' stations') + ' on air now' +
       (more ? ' · +' + more + ' more ' + (more === 1 ? 'pastor' : 'pastors') + ' below' : '');
     return '<div class="mp-slot' + (spin ? ' is-pending' : '') + '" role="group" aria-label="Pastors on the air now">' +
@@ -13150,7 +13151,9 @@
       '<div class="mp-slot-reels">' + reelsHtml + '</div>' +
       '<div class="mp-slot-names">' + namesHtml + '</div>' +
       '<div class="mp-slot-sub">' + escapeHtml(sub) + '</div>' +
-      '<div class="mp-slot-hint">Tap a face to listen &middot; or pick a station below</div>' +
+      '<div class="mp-slot-hint">' + (state.pastors.length > MP_REEL_COUNT
+        ? 'Tap a face to listen &middot; pull down again for more pastors'
+        : 'Tap a face to listen &middot; or pick a station below') + '</div>' +
     '</div>';
   }
 
@@ -13245,18 +13248,66 @@
     const found = mpFindRankedPastors();
     if (!found.pastors.length) { bounceMobilePickerList(); return; }
 
+    // Paging through whoever is on air, MP_REEL_COUNT at a time, in rank
+    // order. The first pull is the top three. While the reels are still on
+    // the pane, each further pull shows the next pastors not shown yet;
+    // after the last page it wraps back to the top three. mpPromoted.seen
+    // is that memory - it disappears with the cabinet (picker closed, or
+    // nobody left on air), so the next pull is a first pull again.
+    const prev = (mpPromoted && mpPromoted.ranked) ? mpPromoted : null;
+    let seen = prev ? prev.seen.slice() : [];
+    let next;
+    if (found.pastors.length <= MP_REEL_COUNT) {
+      next = found.pastors.slice(); // everyone fits: nothing to page
+      seen = [];
+    } else {
+      let unseen = found.pastors.filter(function(i) { return seen.indexOf(i) === -1; });
+      if (!unseen.length) { seen = []; unseen = found.pastors.slice(); } // wrap around
+      next = unseen.slice(0, MP_REEL_COUNT);
+    }
+    const reels = next.slice();
+    // A short last page (say one pastor left) is topped up with random
+    // pastors already shown, never the same one twice on a spin.
+    if (found.pastors.length > MP_REEL_COUNT && reels.length < MP_REEL_COUNT) {
+      const pool = found.pastors.filter(function(i) { return reels.indexOf(i) === -1; });
+      while (reels.length < MP_REEL_COUNT && pool.length) {
+        reels.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      }
+    }
+    while (reels.length < MP_REEL_COUNT) reels.push(-1); // wildcard star
+    next.forEach(function(i) { if (seen.indexOf(i) === -1) seen.push(i); });
+
+    // Stations hosting one of the pastors on the reels come first (each
+    // tagged with that pastor), then every other pastor's stations in
+    // rank order. Within a pastor: favorites first, then A-Z.
+    const who = {};
+    Object.keys(found.who).forEach(function(id) { who[id] = found.who[id]; });
+    const inNext = {};
+    radioStations.forEach(function(st) {
+      for (let k = 0; k < next.length; k++) {
+        const pi = next[k];
+        if (MP_PASTORS[pi].needles.some(function(n) { return mobilePickerStationMatches(st, n); })) {
+          inNext[st.id] = true;
+          who[st.id] = pi;
+          break; // next is in rank order, so this is his best-ranked match
+        }
+      }
+    });
     const base = (mobilePickerFrozenOrder || computeMobilePickerBaseOrder()).slice();
-    radioStations.forEach(function(s) { if (base.indexOf(s.id) === -1) base.push(s.id); });
-    const ids = base.filter(function(id) { return found.who[id] !== undefined; });
-    ids.sort(function(a, b) { return found.who[a] - found.who[b]; }); // stable: keeps favorites/A-Z within a pastor
-    const reels = [];
-    for (let k = 0; k < MP_REEL_COUNT; k++) reels.push(k < found.pastors.length ? found.pastors[k] : -1);
+    radioStations.forEach(function(st) { if (base.indexOf(st.id) === -1) base.push(st.id); });
+    const ids = base.filter(function(id) { return who[id] !== undefined; });
+    ids.sort(function(a, b) {
+      const ga = inNext[a] ? 0 : 1;
+      const gb = inNext[b] ? 0 : 1;
+      return ga !== gb ? ga - gb : who[a] - who[b]; // stable otherwise
+    });
+    found.who = who;
 
     const token = ++mpSpinToken;
     mpSpinBusyUntil = Date.now() + MP_SPIN_TOTAL_MS + 400;
     mpLoadSprite().then(function() {
       if (token !== mpSpinToken || !document.body.classList.contains('mobile-picker-open')) return;
-      mpPromoted = { name: 'On air now', ranked: true, ids: ids, who: found.who, pastors: found.pastors, reels: reels };
+      mpPromoted = { name: 'On air now', ranked: true, ids: ids, who: found.who, pastors: found.pastors, reels: reels, seen: seen };
       const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       renderMobileRadioPicker({ promoteEntering: true, spin: !reduce });
       document.getElementById('mpList').scrollTop = 0;
