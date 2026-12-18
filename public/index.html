@@ -3020,6 +3020,16 @@
     font-weight: 600;
     color: var(--brass-text);
   }
+  /* The sheet's Cancel button is an outline button made for dark bars (white text); give it readable colors on the sheet. */
+  .timer-sheet-actions .btn-outline { color: var(--text); border-color: var(--line); }
+  .timer-sheet-rollers.is-off { opacity: 0.3; pointer-events: none; }
+  .timer-sheet-fade {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-top: 14px; font-size: 14.5px; font-weight: 600; color: var(--text); cursor: pointer;
+  }
+  .timer-sheet-fade input { width: 20px; height: 20px; accent-color: var(--evergreen); cursor: pointer; flex-shrink: 0; }
+  .timer-sheet-note { text-align: center; font-size: 13px; margin-top: 8px; color: var(--brass-text); font-weight: 600; }
+  .timer-sheet-status { font-weight: 400; font-size: 12px; opacity: 0.85; }
   .timer-sheet-actions {
     display: flex;
     align-items: center;
@@ -4782,6 +4792,12 @@
       <div id="radioTimerMinuteRoller" class="timer-roller" data-max="59"></div>
       <div class="timer-roller-unit-label">min</div>
     </div>
+    <label class="timer-sheet-fade" for="radioTimerProgramEnd">
+      <input type="checkbox" id="radioTimerProgramEnd">
+      <span>Fade out when the program ends</span>
+    </label>
+    <div id="radioTimerProgramEndNote" class="timer-sheet-note" style="display: none;"></div>
+    <div id="radioTimerFadeStatus" class="timer-sheet-note timer-sheet-status" style="display: none;"></div>
     <div class="timer-sheet-actions">
       <button type="button" id="radioTimerCancelActiveBtn" class="btn btn-danger" style="display: none;">Cancel Timer</button>
       <div class="timer-sheet-actions-right">
@@ -11572,7 +11588,152 @@
   // Volume eases out over this many ms right before the timer hits zero,
   // rather than cutting the stream off mid-word. Only matters while actually
   // playing - nothing to fade if the listener already paused it themselves.
-  const RADIO_TIMER_FADE_MS = 12000;
+  const RADIO_TIMER_FADE_MS = 20000;
+  // "Fade out when the program ends": most programs run about 25 minutes, so
+  // the timer ends at :27 or :57 (three minutes before the half hour / the
+  // top of the hour), where one program is wrapping up and the next one has
+  // not started. If less than RADIO_TIMER_MIN_REMAINING_MS of that program is
+  // left, the timer moves on to the next one (set at 8:55 pm -> 9:27 pm).
+  const RADIO_TIMER_PROGRAM_END_MINUTES = [27, 57];
+  const RADIO_TIMER_MIN_REMAINING_MS = 5 * 60 * 1000;
+  const RADIO_TIMER_PROGRAM_END_KEY = 'ccaFinderRadioTimerProgramEnd';
+
+  function computeRadioProgramEndAt(nowMs) {
+    const base = new Date(nowMs);
+    for (let h = -1; h <= 3; h++) {
+      for (let i = 0; i < RADIO_TIMER_PROGRAM_END_MINUTES.length; i++) {
+        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), base.getHours() + h, RADIO_TIMER_PROGRAM_END_MINUTES[i], 0, 0);
+        if (d.getTime() - nowMs >= RADIO_TIMER_MIN_REMAINING_MS) return d.getTime();
+      }
+    }
+    return nowMs + 30 * 60 * 1000;
+  }
+  function getRadioTimerProgramEndChoice() {
+    try { return localStorage.getItem(RADIO_TIMER_PROGRAM_END_KEY) === 'true'; } catch (e) { return false; }
+  }
+  function setRadioTimerProgramEndChoice(on) {
+    try { localStorage.setItem(RADIO_TIMER_PROGRAM_END_KEY, on ? 'true' : 'false'); } catch (e) {}
+  }
+
+  // ---- Fading on iPhone (EXPERIMENT) ----
+  // iPhones ignore audio.volume for streaming audio, so the fade below does
+  // nothing there. While a timer is armed on such a phone we try a second,
+  // hidden copy of the same stream played through the Web Audio API (which
+  // has a real volume control) while the normal player is muted but keeps
+  // playing, so the bar, lock screen and pause button all still work. That
+  // needs the station's server to allow it (CORS). If the copy fails to start,
+  // or the audio system goes quiet, we drop straight back to normal playback:
+  // the timer then just stops at the end time, as before. Set
+  // RADIO_FADE_EXPERIMENT to false to switch it off completely.
+  const RADIO_FADE_EXPERIMENT = true;
+  let radioVolumeHonored = null;
+  let radioFadeCtx = null;
+  let radioFadeEng = null; // { el, gain, id, live, rampSet, timeoutId }
+  const radioFadeFailed = {}; // station id -> true when its stream won't play that way
+  let radioFadeStatus = ''; // '', 'starting', 'ready', 'unavailable'
+  function radioVolumeIsHonored() {
+    if (radioVolumeHonored === null) {
+      try { const a = document.createElement('audio'); a.volume = 0.5; radioVolumeHonored = Math.abs(a.volume - 0.5) < 0.01; }
+      catch (e) { radioVolumeHonored = true; }
+    }
+    return radioVolumeHonored;
+  }
+  function radioFadeNeeded() {
+    return RADIO_FADE_EXPERIMENT && !radioVolumeIsHonored() && !!(window.AudioContext || window.webkitAudioContext);
+  }
+  function teardownRadioFadeEngine() {
+    const e = radioFadeEng;
+    radioFadeEng = null;
+    if (!e) return;
+    clearTimeout(e.timeoutId);
+    try { e.el.pause(); e.el.removeAttribute('src'); e.el.load(); } catch (err) {}
+    try { e.node.disconnect(); e.gain.disconnect(); } catch (err) {}
+    radioAudio.muted = false;
+  }
+  function failRadioFadeEngine(e, blocked) {
+    if (radioFadeEng === e) teardownRadioFadeEngine();
+    if (!blocked) { radioFadeFailed[e.id] = true; radioFadeStatus = 'unavailable'; } else { radioFadeStatus = ''; }
+  }
+  function startRadioFadeEngine() {
+    if (!radioFadeNeeded() || radioTimerEndAt == null || radioFadeEng) return;
+    if (!currentPlayingId || radioAudio.paused || !radioAudio.src) return;
+    if (radioFadeFailed[currentPlayingId]) { radioFadeStatus = 'unavailable'; return; }
+    let eng;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!radioFadeCtx) {
+        radioFadeCtx = new AC();
+        radioFadeCtx.addEventListener('statechange', function() {
+          const e = radioFadeEng;
+          if (e && e.live && radioFadeCtx.state !== 'running') {
+            // The phone paused the audio system (screen lock etc.): hand the
+            // sound back to the normal player so the listener never gets silence.
+            radioFadeCtx.resume().catch(function() {});
+            setTimeout(function() { if (radioFadeEng === e && radioFadeCtx.state !== 'running') failRadioFadeEngine(e, true); }, 1500);
+          }
+        });
+      }
+      const ctx = radioFadeCtx;
+      ctx.resume().catch(function() {});
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (err) {}
+      const el = new Audio();
+      el.crossOrigin = 'anonymous';
+      el.preload = 'auto';
+      el.setAttribute('playsinline', '');
+      el.src = radioAudio.currentSrc || radioAudio.src;
+      const node = ctx.createMediaElementSource(el);
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      node.connect(gain);
+      gain.connect(ctx.destination);
+      eng = { el: el, node: node, gain: gain, id: currentPlayingId, live: false, rampSet: false, timeoutId: null };
+      radioFadeEng = eng;
+      radioFadeStatus = 'starting';
+      eng.timeoutId = setTimeout(function() { if (radioFadeEng === eng && !eng.live) failRadioFadeEngine(eng, false); }, 10000);
+      el.addEventListener('error', function() { if (radioFadeEng === eng) failRadioFadeEngine(eng, false); });
+      el.addEventListener('playing', function() {
+        if (radioFadeEng !== eng || eng.live) return;
+        setTimeout(function() {
+          if (radioFadeEng !== eng || eng.live) return;
+          if (ctx.state !== 'running') { failRadioFadeEngine(eng, true); return; }
+          eng.live = true;
+          clearTimeout(eng.timeoutId);
+          const t = ctx.currentTime;
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(1, t + 0.3);
+          radioAudio.muted = true;
+          radioFadeStatus = 'ready';
+        }, 300);
+      });
+      el.play().catch(function(err) { if (radioFadeEng === eng) failRadioFadeEngine(eng, !!(err && err.name === 'NotAllowedError')); });
+    } catch (err) {
+      if (eng) failRadioFadeEngine(eng, false); else radioFadeStatus = 'unavailable';
+    }
+  }
+  function setRadioFadeLevel(level, remainingMs) {
+    const e = radioFadeEng;
+    if (e && e.live) {
+      if (!e.rampSet) {
+        e.rampSet = true;
+        const t = radioFadeCtx.currentTime;
+        e.gain.gain.cancelScheduledValues(t);
+        e.gain.gain.setValueAtTime(level, t);
+        e.gain.gain.linearRampToValueAtTime(0, t + Math.max(0.05, remainingMs / 1000));
+      }
+      return;
+    }
+    radioAudio.volume = level;
+  }
+  function resetRadioFadeLevel() {
+    radioAudio.volume = 1;
+    const e = radioFadeEng;
+    if (e && e.live) {
+      e.rampSet = false;
+      const t = radioFadeCtx.currentTime;
+      e.gain.gain.cancelScheduledValues(t);
+      e.gain.gain.setValueAtTime(1, t);
+    }
+  }
 
   function getLastRadioTimerDuration() {
     try {
@@ -11622,7 +11783,7 @@
     const remainingText = formatRadioTimerRemaining(radioTimerEndAt - Date.now());
     radioTimerBtn.classList.add('is-armed');
     radioTimerRemainingEl.textContent = remainingText;
-    const label = 'Sleep timer: ' + remainingText + ' remaining - tap to change or cancel';
+    const label = 'Sleep timer: ' + remainingText + ' remaining (ends ' + new Date(radioTimerEndAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ') - tap to change or cancel';
     radioTimerBtn.title = label;
     radioTimerBtn.setAttribute('aria-label', label);
   }
@@ -11641,18 +11802,24 @@
   function cancelRadioTimer() {
     radioTimerEndAt = null;
     stopRadioTimerInterval();
+    teardownRadioFadeEngine();
+    radioFadeStatus = '';
     radioAudio.volume = 1;
     updateRadioTimerButtonDisplay();
   }
 
+  function armRadioTimerAt(endAtMs) {
+    resetRadioFadeLevel(); // in case a previous timer's fade-out was mid-way through
+    radioTimerEndAt = endAtMs;
+    stopRadioTimerInterval();
+    radioTimerIntervalId = setInterval(radioTimerTick, 250);
+    updateRadioTimerButtonDisplay();
+    startRadioFadeEngine();
+  }
   function armRadioTimer(hours, minutes) {
     const durationMs = (hours * 3600 + minutes * 60) * 1000;
     if (durationMs <= 0) return;
-    radioAudio.volume = 1; // in case a previous timer's fade-out was mid-way through
-    radioTimerEndAt = Date.now() + durationMs;
-    stopRadioTimerInterval();
-    radioTimerIntervalId = setInterval(radioTimerTick, 1000);
-    updateRadioTimerButtonDisplay();
+    armRadioTimerAt(Date.now() + durationMs);
   }
 
   function radioTimerTick() {
@@ -11664,7 +11831,7 @@
       return;
     }
     if (remainingMs <= RADIO_TIMER_FADE_MS && !radioAudio.paused) {
-      radioAudio.volume = Math.max(0, Math.min(1, remainingMs / RADIO_TIMER_FADE_MS));
+      setRadioFadeLevel(Math.max(0, Math.min(1, remainingMs / RADIO_TIMER_FADE_MS)), remainingMs);
     }
     updateRadioTimerButtonDisplay();
   }
@@ -11721,11 +11888,40 @@
     });
   }
 
+  const radioTimerProgramEndCheck = document.getElementById('radioTimerProgramEnd');
+  const radioTimerProgramEndNote = document.getElementById('radioTimerProgramEndNote');
+  const radioTimerFadeStatusEl = document.getElementById('radioTimerFadeStatus');
+  const radioTimerRollersBox = document.querySelector('.timer-sheet-rollers');
+  let radioTimerSheetClockId = null;
+
   function updateRadioTimerOkState() {
     const h = getRadioTimerRollerValue(radioTimerHourRoller);
     const m = getRadioTimerRollerValue(radioTimerMinuteRoller);
-    radioTimerOkBtn.disabled = (h === 0 && m === 0);
+    radioTimerOkBtn.disabled = !radioTimerProgramEndCheck.checked && (h === 0 && m === 0);
   }
+
+  function updateRadioTimerProgramEndUi() {
+    const on = radioTimerProgramEndCheck.checked;
+    radioTimerRollersBox.classList.toggle('is-off', on);
+    if (on) {
+      const endAt = computeRadioProgramEndAt(Date.now());
+      const mins = Math.round((endAt - Date.now()) / 60000);
+      radioTimerProgramEndNote.textContent = 'Fades out at ' + new Date(endAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' (' + mins + ' min from now)';
+      radioTimerProgramEndNote.style.display = 'block';
+    } else {
+      radioTimerProgramEndNote.style.display = 'none';
+    }
+    // iPhone fade experiment status - only shown while a timer is running on a phone that needs it.
+    const st = radioFadeStatus;
+    if (radioTimerEndAt != null && radioFadeNeeded() && st) {
+      radioTimerFadeStatusEl.textContent = st === 'ready' ? 'Fade-out is ready.' : st === 'starting' ? 'Getting fade-out ready...' : 'Fade-out is not available for this station; it will stop at the end time.';
+      radioTimerFadeStatusEl.style.display = 'block';
+    } else {
+      radioTimerFadeStatusEl.style.display = 'none';
+    }
+    updateRadioTimerOkState();
+  }
+  radioTimerProgramEndCheck.addEventListener('change', updateRadioTimerProgramEndUi);
 
   function wireRadioTimerRoller(rollerEl) {
     let settleTimeout = null;
@@ -11756,6 +11952,10 @@
     const last = getLastRadioTimerDuration();
     radioTimerCancelActiveBtn.style.display = radioTimerEndAt != null ? 'inline-block' : 'none';
     radioTimerOverlay.style.display = 'flex';
+    radioTimerProgramEndCheck.checked = getRadioTimerProgramEndChoice();
+    updateRadioTimerProgramEndUi();
+    clearInterval(radioTimerSheetClockId);
+    radioTimerSheetClockId = setInterval(updateRadioTimerProgramEndUi, 5000);
     // Wait a frame so the sheet has real layout before we set scroll
     // positions on its (until-now-hidden) rollers.
     requestAnimationFrame(function() {
@@ -11768,6 +11968,8 @@
   }
 
   function closeRadioTimerSheet() {
+    clearInterval(radioTimerSheetClockId);
+    radioTimerSheetClockId = null;
     radioTimerOverlay.style.display = 'none';
   }
 
@@ -11785,12 +11987,31 @@
   });
 
   radioTimerOkBtn.addEventListener('click', function() {
+    setRadioTimerProgramEndChoice(radioTimerProgramEndCheck.checked);
+    if (radioTimerProgramEndCheck.checked) {
+      armRadioTimerAt(computeRadioProgramEndAt(Date.now()));
+      closeRadioTimerSheet();
+      return;
+    }
     const h = getRadioTimerRollerValue(radioTimerHourRoller);
     const m = getRadioTimerRollerValue(radioTimerMinuteRoller);
     if (h === 0 && m === 0) return;
     setLastRadioTimerDuration(h, m);
     armRadioTimer(h, m);
     closeRadioTimerSheet();
+  });
+
+  // iPhone fade experiment: keep the hidden copy in step with the normal player.
+  radioAudio.addEventListener('pause', function() {
+    const e = radioFadeEng;
+    if (e) { try { e.el.pause(); } catch (err) {} }
+  });
+  radioAudio.addEventListener('play', function() {
+    const e = radioFadeEng;
+    if (e && e.live) { radioAudio.muted = true; e.el.play().catch(function() {}); }
+  });
+  radioAudio.addEventListener('playing', function() {
+    if (radioTimerEndAt != null) startRadioFadeEngine();
   });
 
   function playStation(station) {
@@ -11805,6 +12026,7 @@
     // counts down independent of which station is currently playing), so
     // the new one should always start at full volume regardless.
     radioAudio.volume = 1;
+    teardownRadioFadeEngine(); // the iPhone fade copy belongs to the previous station
     // Anonymous play tally for the weekly report (station id only, no visitor info).
     try { if (station.id && window.ccaCount) window.ccaCount('r', station.id); } catch (e) {}
     radioAudio.src = station.streamUrl;
