@@ -3405,7 +3405,8 @@
   }
   .mp-reel-play svg { width: 13px; height: 13px; margin-left: 1px; }
   .mp-slot.is-pending .mp-reel-play, .mp-slot.is-pending .mp-slot-hint { opacity: 0; }
-  .mp-slot-hint { margin-top: 3px; font-size: 11px; color: #f2c76e; opacity: 0.9; transition: opacity 220ms ease-out; }
+  .mp-slot-hint { margin-top: 8px; font-size: 13px; line-height: 1.4; color: #f2c76e; opacity: 0.95; transition: opacity 220ms ease-out; }
+  .mp-slot-hint span { display: block; }
   .mp-slot-name {
     width: min(92px, 26vw);
     font-size: 12px;
@@ -13420,18 +13421,12 @@
         namesHtml += '<span class="mp-slot-name is-wild">Wildcard</span>';
       }
     }
-    const shownCount = state.reels.filter(function(i) { return i >= 0; }).length;
-    const more = Math.max(0, state.pastors.length - shownCount);
-    const sub = state.ids.length + (state.ids.length === 1 ? ' station' : ' stations') + ' on air now' +
-      (more ? ' · +' + more + ' more ' + (more === 1 ? 'pastor' : 'pastors') + ' below' : '');
     return '<div class="mp-slot' + (spin ? ' is-pending' : '') + '" role="group" aria-label="Pastors on the air now">' +
       '<div class="mp-slot-title">On the air now</div>' +
       '<div class="mp-slot-reels">' + reelsHtml + '</div>' +
       '<div class="mp-slot-names">' + namesHtml + '</div>' +
-      '<div class="mp-slot-sub">' + escapeHtml(sub) + '</div>' +
-      '<div class="mp-slot-hint">' + (state.pastors.length > MP_REEL_COUNT
-        ? 'Tap a face to listen &middot; pull down again for more pastors'
-        : 'Tap a face to listen &middot; or pick a station below') + '</div>' +
+      '<div class="mp-slot-hint"><span>Tap a face or any station below to listen</span>' +
+        (state.pastors.length > MP_REEL_COUNT ? '<span>Pull down again for more pastors</span>' : '') + '</div>' +
     '</div>';
   }
 
