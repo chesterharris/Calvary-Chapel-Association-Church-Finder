@@ -3329,7 +3329,7 @@
      one cached file serves every tile and every face chip. A tile is as
      tall as its reel is wide, so the strip can be moved in percentages. */
   .mp-tile, .mp-face {
-    background-image: url('/pastors/pastors-sprite.jpg?v=3');
+    background-image: url('/pastors/pastors-sprite.jpg?v=5');
     background-repeat: no-repeat;
   }
   .mp-slot {
@@ -3370,7 +3370,7 @@
     box-shadow: inset 0 9px 10px -7px rgba(0, 0, 0, 0.6), inset 0 -9px 10px -7px rgba(0, 0, 0, 0.6);
   }
   .mp-reel-strip { will-change: transform; }
-  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 300%; }
+  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 400%; }
   .mp-tile-wild {
     display: flex;
     align-items: center;
@@ -3443,7 +3443,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background-size: 1400% 600%;
+    background-size: 1400% 800%;
     box-shadow: 0 0 0 2px var(--ring, var(--brass)), 0 0 0 3px rgba(0, 0, 0, 0.25);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -12268,35 +12268,49 @@
   // reused as the ring on that pastor's face chip. Chuck is always black
   // and Sandy always brick; the rest share the evergreen / brass / paper /
   // gold tiles. See runMobilePickerSlots.
-  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=3';
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=5';
   // The sprite is a grid of square tiles, MP_SPRITE_COLS across, in rank order.
   const MP_SPRITE_COLS = 7;
-  const MP_SPRITE_ROWS = 3; // ceil(pastors / cols)
+  const MP_SPRITE_ROWS = 4; // ceil(pastors / cols)
   const MP_PASTORS = [
-    { name: 'Chuck Smith',    short: 'Chuck', needles: ['chuck smith'],  color: '#0f1311' },
-    { name: 'Sandy Adams',    short: 'Sandy', needles: ['sandy adams'],  color: '#c1562f' },
-    { name: 'David Guzik',    short: 'David', needles: ['david guzik'],  color: '#2f4b3c' },
-    { name: 'Jeff Solwold',   short: 'Jeff',  needles: ['jeff solwold'], color: '#a68a4a' },
-    { name: 'Raul Ries',      short: 'Raul',  needles: ['raul ries', 'somebody loves you', 'somebody_loves_you'], color: '#f6f4ee' },
-    { name: 'Mike McClure',   short: 'Mike',  needles: ['mike mcclure', 'michael mcclure'], color: '#f2c76e' },
-    { name: 'Lloyd Pulley',   short: 'Lloyd', needles: ['lloyd pulley'], color: '#2f4b3c' },
-    { name: 'Ryan Ries',      short: 'Ryan',  needles: ['ryan ries'],    color: '#a68a4a' },
-    { name: 'Ken Graves',     short: 'Ken',   needles: ['ken graves', 'godsword'], color: '#f6f4ee' },
-    { name: 'Jack Hibbs',     short: 'Jack',  needles: ['jack hibbs'],   color: '#f2c76e' },
-    { name: 'Dave Love',      short: 'Dave',  needles: ['dave love'],    color: '#2f4b3c' },
-    { name: 'Gary Hamrick',   short: 'Gary',  needles: ['gary hamrick'], color: '#a68a4a' },
-    { name: 'Mike MacIntosh', short: 'Mike',  needles: ['mike macintosh', 'michael macintosh'], color: '#f6f4ee' },
-    { name: 'Tony Clark',     short: 'Tony',  needles: ['tony clark'],   color: '#f2c76e' },
+    { name: 'Chuck Smith', short: 'Chuck', needles: ['chuck smith'], color: '#0f1311' },
+    { name: 'Sandy Adams', short: 'Sandy', needles: ['sandy adams', 'chapter by chapter'], color: '#c1562f' },
+    { name: 'David Guzik', short: 'David', needles: ['david guzik', 'enduring word'], color: '#2f4b3c' },
+    { name: 'Jeff Solwold', short: 'Jeff', needles: ['jeff solwold', 'upward call'], color: '#a68a4a' },
+    { name: 'Raul Ries', short: 'Raul', needles: ['raul ries', 'somebody loves you'], color: '#f6f4ee' },
+    { name: 'Mike McClure', short: 'Mike', needles: ['mike mcclure', 'michael mcclure'], color: '#f2c76e' },
+    { name: 'Lloyd Pulley', short: 'Lloyd', needles: ['lloyd pulley', 'bridging the gap'], color: '#2f4b3c' },
+    { name: 'Ryan Ries', short: 'Ryan', needles: ['ryan ries'], color: '#a68a4a' },
+    { name: 'Ken Graves', short: 'Ken', needles: ['ken graves', 'godsword'], color: '#f6f4ee' },
+    { name: 'Jack Hibbs', short: 'Jack', needles: ['jack hibbs', 'real life radio'], color: '#f2c76e' },
+    // ---- From here on the pastors are unranked (see MP_RANKED_COUNT). ----
+    { name: 'Dave Love', short: 'Dave', needles: ['dave love'], color: '#2f4b3c' },
+    { name: 'Gary Hamrick', short: 'Gary', needles: ['gary hamrick', 'cornerstone connection'], color: '#a68a4a' },
+    { name: 'Mike MacIntosh', short: 'Mike', needles: ['mike macintosh', 'michael macintosh', 'chapter and verse'], color: '#f6f4ee' },
+    { name: 'Tony Clark', short: 'Tony', needles: ['tony clark', 'the word made plain'], color: '#f2c76e' },
     // Schedules spell it Courson; Coursen is kept as a second spelling.
-    { name: 'Jon Courson',    short: 'Jon',   needles: ['jon courson', 'jon coursen', 'john courson', 'searchlight'], color: '#2f4b3c' },
-    { name: 'Greg Laurie',    short: 'Greg',  needles: ['greg laurie'],  color: '#a68a4a' },
-    { name: 'Jeff Johnson',   short: 'Jeff',  needles: ['jeff johnson'], color: '#f6f4ee' },
-    { name: 'John Randall',   short: 'John',  needles: ['john randall'], color: '#f2c76e' },
-    { name: 'Skip Heitzig',   short: 'Skip',  needles: ['skip heitzig'], color: '#2f4b3c' },
-    { name: 'Joe Focht',      short: 'Joe',   needles: ['joe focht'],    color: '#a68a4a' },
-    { name: 'Dave Rolph',     short: 'Dave',  needles: ['dave rolph'],   color: '#f6f4ee' }
+    { name: 'Jon Courson', short: 'Jon', needles: ['jon courson', 'jon coursen', 'john courson', 'searchlight'], color: '#2f4b3c' },
+    { name: 'Greg Laurie', short: 'Greg', needles: ['greg laurie', 'new beginning'], color: '#a68a4a' },
+    { name: 'Jeff Johnson', short: 'Jeff', needles: ['jeff johnson'], color: '#f6f4ee' },
+    { name: 'John Randall', short: 'John', needles: ['john randall', 'a daily walk'], color: '#f2c76e' },
+    { name: 'Skip Heitzig', short: 'Skip', needles: ['skip heitzig'], color: '#2f4b3c' },
+    { name: 'Joe Focht', short: 'Joe', needles: ['joe focht'], color: '#a68a4a' },
+    { name: 'Dave Rolph', short: 'Dave', needles: ['dave rolph', 'the balanced word'], color: '#a68a4a' },
+    { name: 'Don McClure', short: 'Don', needles: ['don mcclure'], color: '#c1562f' },
+    { name: 'Tyler Warner', short: 'Tyler', needles: ['tyler warner'], color: '#2f4b3c' },
+    { name: 'Travis Carey', short: 'Travis', needles: ['travis carey', 'emmaus exposition'], color: '#a68a4a' },
+    { name: 'Bobby Hargraves', short: 'Bobby', needles: ['bobby hargraves'], color: '#f6f4ee' },
+    { name: 'Glen Nudd', short: 'Glen', needles: ['glen nudd'], color: '#f2c76e' },
+    { name: 'Damien Kyle', short: 'Damien', needles: ['damien kyle', 'according to the scriptures'], color: '#2f4b3c' },
+    { name: 'Steve Whinery', short: 'Steve', needles: ['steve whinery', 'crosswalk'], color: '#a68a4a' }
   ];
   const MP_REEL_COUNT = 3;
+  // The first MP_RANKED_COUNT pastors in MP_PASTORS are ranked: they always
+  // come first, in list order. Every pastor after them is unranked - they
+  // come after the ranked ones that are on air, in a random order that is
+  // kept for one trip through the pages and reshuffled when it wraps. So
+  // for pastors past the first ten, their place in the list does not matter.
+  const MP_RANKED_COUNT = 10;
   // Each reel stops a little after the one before it.
   const MP_REEL_STOP_MS = [1500, 2050, 2600];
   const MP_SPIN_TOTAL_MS = MP_REEL_STOP_MS[MP_REEL_STOP_MS.length - 1];
@@ -13211,9 +13225,29 @@
   const MP_PROMOTE_NAMES = ['Chuck Smith', 'Sandy Adams'];
   const MP_PULL_THRESHOLD_PX = 70;
 
+  // Matching is on WHOLE WORDS and ignores case, punctuation, underscores and
+  // accents ("&" counts as "and"). So "raul ries" matches "Dr. Raul Ries" and
+  // "Somebody_Loves_You" matches "somebody loves you", but a bare "Ries", or
+  // "Dave Lovell" for "dave love", never matches. Every search term is an
+  // exact phrase - see MP_PASTORS.
+  const mpNormCache = {};
+  let mpNormCount = 0;
+  function mpNorm(text) {
+    const key = String(text == null ? '' : text);
+    let v = mpNormCache[key];
+    if (v === undefined) {
+      v = ' ' + key.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+      if (mpNormCount > 3000) { for (const k in mpNormCache) delete mpNormCache[k]; mpNormCount = 0; }
+      mpNormCache[key] = v; mpNormCount++;
+    }
+    return v;
+  }
   function mobilePickerStationMatches(station, needleLower) {
-    return !!((station.title && station.title.toLowerCase().indexOf(needleLower) !== -1) ||
-      (station.artist && station.artist.toLowerCase().indexOf(needleLower) !== -1));
+    const n = mpNorm(needleLower);
+    if (n.length <= 2) return false;
+    return !!((station.title && mpNorm(station.title).indexOf(n) !== -1) ||
+      (station.artist && mpNorm(station.artist).indexOf(n) !== -1));
   }
 
   // Run on every render (so on every 60s poll while the picker is open):
@@ -13499,13 +13533,31 @@
     // nobody left on air), so the next pull is a first pull again.
     const prev = (mpPromoted && mpPromoted.ranked) ? mpPromoted : null;
     let seen = prev ? prev.seen.slice() : [];
+    // Random sort keys for the unranked pastors - kept from pull to pull so
+    // the pages don't reshuffle under the visitor, renewed on a new trip.
+    const newMpKeys = function() { return MP_PASTORS.map(function() { return Math.random(); }); };
+    let mpKeys = (prev && prev.keys) ? prev.keys : newMpKeys();
+    const mpOrder = function(list) {
+      return list.slice().sort(function(a, b) {
+        const ra = a < MP_RANKED_COUNT, rb = b < MP_RANKED_COUNT;
+        if (ra && rb) return a - b;
+        if (ra !== rb) return ra ? -1 : 1;
+        return mpKeys[a] - mpKeys[b];
+      });
+    };
+    found.pastors = mpOrder(found.pastors);
     let next;
     if (found.pastors.length <= MP_REEL_COUNT) {
       next = found.pastors.slice(); // everyone fits: nothing to page
       seen = [];
     } else {
       let unseen = found.pastors.filter(function(i) { return seen.indexOf(i) === -1; });
-      if (!unseen.length) { seen = []; unseen = found.pastors.slice(); } // wrap around
+      if (!unseen.length) { // wrap around: new trip, new shuffle of the unranked
+        seen = [];
+        mpKeys = newMpKeys();
+        found.pastors = mpOrder(found.pastors);
+        unseen = found.pastors.slice();
+      }
       next = unseen.slice(0, MP_REEL_COUNT);
     }
     const reels = next.slice();
@@ -13550,7 +13602,7 @@
     mpSpinBusyUntil = Date.now() + MP_SPIN_TOTAL_MS + 400;
     mpLoadSprite().then(function() {
       if (token !== mpSpinToken || !document.body.classList.contains('mobile-picker-open')) return;
-      mpPromoted = { name: 'On air now', ranked: true, ids: ids, who: found.who, pastors: found.pastors, reels: reels, seen: seen };
+      mpPromoted = { name: 'On air now', ranked: true, ids: ids, who: found.who, pastors: found.pastors, reels: reels, seen: seen, keys: mpKeys };
       const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       renderMobileRadioPicker({ promoteEntering: true, spin: !reduce });
       document.getElementById('mpList').scrollTop = 0;
