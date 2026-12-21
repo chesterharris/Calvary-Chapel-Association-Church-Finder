@@ -3339,7 +3339,7 @@
      one cached file serves every tile and every face chip. A tile is as
      tall as its reel is wide, so the strip can be moved in percentages. */
   .mp-tile, .mp-face {
-    background-image: url('/pastors/pastors-sprite.jpg?v=5');
+    background-image: url('/pastors/pastors-sprite.jpg?v=6');
     background-repeat: no-repeat;
   }
   .mp-slot {
@@ -3380,7 +3380,7 @@
     box-shadow: inset 0 9px 10px -7px rgba(0, 0, 0, 0.6), inset 0 -9px 10px -7px rgba(0, 0, 0, 0.6);
   }
   .mp-reel-strip { will-change: transform; }
-  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 400%; }
+  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 500%; }
   .mp-tile-wild {
     display: flex;
     align-items: center;
@@ -3454,7 +3454,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background-size: 1400% 800%;
+    background-size: 1400% 1000%;
     box-shadow: 0 0 0 2px var(--ring, var(--brass)), 0 0 0 3px rgba(0, 0, 0, 0.25);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -12491,10 +12491,10 @@
   // reused as the ring on that pastor's face chip. Chuck is always black
   // and Sandy always brick; the rest share the evergreen / brass / paper /
   // gold tiles. See runMobilePickerSlots.
-  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=5';
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=6';
   // The sprite is a grid of square tiles, MP_SPRITE_COLS across, in rank order.
   const MP_SPRITE_COLS = 7;
-  const MP_SPRITE_ROWS = 4; // ceil(pastors / cols)
+  const MP_SPRITE_ROWS = 5; // ceil(pastors / cols)
   const MP_PASTORS = [
     { name: 'Chuck Smith', short: 'Chuck', needles: ['chuck smith'], color: '#0f1311' },
     { name: 'Sandy Adams', short: 'Sandy', needles: ['sandy adams', 'chapter by chapter'], color: '#c1562f' },
@@ -12507,14 +12507,14 @@
     { name: 'Ken Graves', short: 'Ken', needles: ['ken graves', 'godsword'], color: '#f6f4ee' },
     { name: 'Jack Hibbs', short: 'Jack', needles: ['jack hibbs', 'real life radio'], color: '#f2c76e' },
     // ---- From here on the pastors are unranked (see MP_RANKED_COUNT). ----
-    { name: 'Dave Love', short: 'Dave', needles: ['dave love'], color: '#2f4b3c' },
+    { name: 'Dave Love', short: 'Dave', needles: ['dave love', 'abiding in the word'], color: '#2f4b3c' },
     { name: 'Gary Hamrick', short: 'Gary', needles: ['gary hamrick', 'cornerstone connection'], color: '#a68a4a' },
     { name: 'Mike MacIntosh', short: 'Mike', needles: ['mike macintosh', 'michael macintosh', 'chapter and verse'], color: '#f6f4ee' },
     { name: 'Tony Clark', short: 'Tony', needles: ['tony clark', 'the word made plain'], color: '#f2c76e' },
     // Schedules spell it Courson; Coursen is kept as a second spelling.
     { name: 'Jon Courson', short: 'Jon', needles: ['jon courson', 'jon coursen', 'john courson', 'searchlight'], color: '#2f4b3c' },
     { name: 'Greg Laurie', short: 'Greg', needles: ['greg laurie', 'new beginning'], color: '#a68a4a' },
-    { name: 'Jeff Johnson', short: 'Jeff', needles: ['jeff johnson'], color: '#f6f4ee' },
+    { name: 'Jeff Johnson', short: 'Jeff', needles: ['jeff johnson', 'sound doctrine'], color: '#f6f4ee' },
     { name: 'John Randall', short: 'John', needles: ['john randall', 'a daily walk'], color: '#f2c76e' },
     { name: 'Skip Heitzig', short: 'Skip', needles: ['skip heitzig'], color: '#2f4b3c' },
     { name: 'Joe Focht', short: 'Joe', needles: ['joe focht'], color: '#a68a4a' },
@@ -12525,7 +12525,14 @@
     { name: 'Bobby Hargraves', short: 'Bobby', needles: ['bobby hargraves'], color: '#f6f4ee' },
     { name: 'Glen Nudd', short: 'Glen', needles: ['glen nudd'], color: '#f2c76e' },
     { name: 'Damien Kyle', short: 'Damien', needles: ['damien kyle', 'according to the scriptures'], color: '#2f4b3c' },
-    { name: 'Steve Whinery', short: 'Steve', needles: ['steve whinery', 'crosswalk'], color: '#a68a4a' }
+    { name: 'Steve Whinery', short: 'Steve', needles: ['steve whinery', 'crosswalk'], color: '#a68a4a' },
+    { name: 'Gayle Erwin', short: 'Gayle', needles: ['gayle erwin', 'servant quarters'], color: '#f6f4ee' },
+    { name: 'David Rosales', short: 'David', needles: ['david rosales', 'a sure foundation'], color: '#f2c76e' },
+    { name: 'Bob Hoekstra', short: 'Bob', needles: ['bob hoekstra', "god's sufficiency", 'living in christ'], color: '#2f4b3c' },
+    { name: 'Malcolm Wild', short: 'Malcolm', needles: ['malcolm wild', 'sound truth'], color: '#a68a4a' },
+    { name: 'Nate Holdridge', short: 'Nate', needles: ['nate holdridge'], color: '#f6f4ee' },
+    { name: 'Troy Warner', short: 'Troy', needles: ['troy warner', 'time in the word'], color: '#f2c76e' },
+    { name: 'Ty Orr', short: 'Ty', needles: ['ty orr'], color: '#2f4b3c' }
   ];
   const MP_REEL_COUNT = 3;
   // The first MP_RANKED_COUNT pastors in MP_PASTORS are ranked: they always
