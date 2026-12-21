@@ -1,3 +1,12 @@
+// UPDATE 2026-12-21: Larry noticed Raul Ries on air while the app showed
+// something else, and supplied the station's current three schedule images.
+// Compared every row on all three days against this file: the ONLY change is
+// the Monday-Friday 3:00 AM / 3:00 PM slot, which is now "Somebody Loves You"
+// (Raul Ries; the source image spells the host "Raul Reis", a typo - spelled
+// Ries here to match everywhere else) in place of "Come Drink the Water" (Ben
+// Garate). Saturday and Sunday are unchanged. The 1:00 AM 2nd Play still reads
+// "16:00" in the new image, so the 13:00 correction below still applies.
+//
 // Hand-transcribed from Calvary Chapel Minot's published schedule page,
 // https://calvarychapelminot.org/schedule-about, on 2026-09-21. Unlike every
 // other station on this provider, the schedule isn't a table or rich-text
@@ -88,7 +97,7 @@ const WEEKDAY_SCHEDULE = [
   { time: '01:30', program: 'Practical Christian Living', host: 'Robert Furrow' },
   { time: '02:00', program: 'On the Level', host: 'Pancho Juarez' },
   { time: '02:30', program: 'The Word Remains', host: 'George Small' },
-  { time: '03:00', program: 'Come Drink the Water', host: 'Ben Garate' },
+  { time: '03:00', program: 'Somebody Loves You', host: 'Raul Ries' },
   { time: '03:30', program: 'Abiding in the Word', host: 'Dave Love' },
   { time: '04:00', program: 'Breath of God', host: 'Ron Hodson' },
   { time: '04:30', program: 'A Daily Walk', host: 'John Randall' },
@@ -116,7 +125,7 @@ const WEEKDAY_SCHEDULE = [
   { time: '13:30', program: 'Practical Christian Living', host: 'Robert Furrow' },
   { time: '14:00', program: 'On the Level', host: 'Pancho Juarez' },
   { time: '14:30', program: 'The Word Remains', host: 'George Small' },
-  { time: '15:00', program: 'Come Drink the Water', host: 'Ben Garate' },
+  { time: '15:00', program: 'Somebody Loves You', host: 'Raul Ries' },
   { time: '15:30', program: 'Abiding in the Word', host: 'Dave Love' },
   { time: '16:00', program: 'Breath of God', host: 'Ron Hodson' },
   { time: '16:30', program: 'A Daily Walk', host: 'John Randall' },
