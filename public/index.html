@@ -13702,7 +13702,8 @@
 
   // Tap on a pastor's face (or name) under the reels: play the first
   // station he is on - the one listed first under him in the rows below
-  // (favorites, then A-Z). It goes through the station row's own click, so
+  // (favorites, then A-Z) - except that a station with a real now-playing
+  // feed beats one whose data comes from a published schedule. It goes through the station row's own click, so
   // it behaves exactly like tapping that row (it moves up to Now Playing).
   function mpPlayPastor(i) {
     if (!mpPromoted || !mpPromoted.ranked || !(i >= 0) || !MP_PASTORS[i]) return;
@@ -13721,8 +13722,15 @@
       targetId = currentPlayingId;
     }
     if (!targetId) {
-      targetId = mpPromoted.ids.find(function(id) { return mpPromoted.who[id] === i && byId[id]; }) ||
-                 mpPromoted.ids.find(matches) || null;
+      // Several stations can be on air with this pastor at once. Prefer one
+      // with a real now-playing feed over one whose "now playing" is
+      // inferred from a published schedule (station.scheduled); inside each
+      // group keep the list order (favorites first, then A-Z).
+      const preferLive = function(ids) {
+        return ids.find(function(id) { return !byId[id].scheduled; }) || ids[0] || null;
+      };
+      targetId = preferLive(mpPromoted.ids.filter(function(id) { return mpPromoted.who[id] === i && byId[id]; })) ||
+                 preferLive(mpPromoted.ids.filter(function(id) { return matches(id); })) || null;
     }
     if (!targetId) return;
     const row = document.querySelector('#mobileRadioPicker .mp-row[data-station-id="' + CSS.escape(targetId) + '"]');
