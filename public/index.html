@@ -3339,7 +3339,7 @@
      one cached file serves every tile and every face chip. A tile is as
      tall as its reel is wide, so the strip can be moved in percentages. */
   .mp-tile, .mp-face {
-    background-image: url('/pastors/pastors-sprite.jpg?v=7');
+    background-image: url('/pastors/pastors-sprite.jpg?v=8');
     background-repeat: no-repeat;
   }
   .mp-slot {
@@ -12491,7 +12491,7 @@
   // reused as the ring on that pastor's face chip. Chuck is always black
   // and Sandy always brick; the rest share the evergreen / brass / paper /
   // gold tiles. See runMobilePickerSlots.
-  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=7';
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=8';
   // The sprite is a grid of square tiles, MP_SPRITE_COLS across, in rank order.
   const MP_SPRITE_COLS = 7;
   const MP_SPRITE_ROWS = 6; // ceil(pastors / cols)
@@ -12519,7 +12519,7 @@
     { name: 'Skip Heitzig', short: 'Skip', needles: ['skip heitzig'], color: '#2f4b3c' },
     { name: 'Joe Focht', short: 'Joe', needles: ['joe focht'], color: '#a68a4a' },
     { name: 'Dave Rolph', short: 'Dave', needles: ['dave rolph', 'the balanced word'], color: '#a68a4a' },
-    { name: 'Don McClure', short: 'Don', needles: ['don mcclure'], color: '#c1562f' },
+    { name: 'Don McClure', short: 'Don', needles: ['don mcclure', 'calvary way'], color: '#c1562f' },
     { name: 'Tyler Warner', short: 'Tyler', needles: ['tyler warner'], color: '#2f4b3c' },
     { name: 'Travis Carey', short: 'Travis', needles: ['travis carey', 'emmaus exposition'], color: '#a68a4a' },
     { name: 'Bobby Hargraves', short: 'Bobby', needles: ['bobby hargraves'], color: '#f6f4ee' },
@@ -12535,7 +12535,11 @@
     { name: 'Ty Orr', short: 'Ty', needles: ['ty orr'], color: '#2f4b3c' },
     { name: 'Ron Hindt', short: 'Ron', needles: ['ron hindt', 'larger than life'], color: '#a68a4a' },
     { name: 'Steve Wilburn', short: 'Steve', needles: ['steve wilburn', 'core truth'], color: '#f6f4ee' },
-    { name: 'Bil Gallatin', short: 'Bil', needles: ['bil gallatin', 'bill gallatin', 'walk in the light'], color: '#f2c76e' }
+    { name: 'Bil Gallatin', short: 'Bil', needles: ['bil gallatin', 'bill gallatin', 'walk in the light'], color: '#f2c76e' },
+    { name: 'Al Pittman', short: 'Al', needles: ['al pittman', 'dwelling place'], color: '#2f4b3c' },
+    { name: 'Clarke Lauffer', short: 'Clarke', needles: ['clarke lauffer', 'living waters of grace'], color: '#a68a4a' },
+    { name: 'David Johnston', short: 'David', needles: ['david johnston', 'faith comes by hearing'], color: '#f6f4ee' },
+    { name: 'James Kaddis', short: 'James', needles: ['james kaddis', 'light on a hill'], color: '#f2c76e' }
   ];
   const MP_REEL_COUNT = 3;
   // The first MP_RANKED_COUNT pastors in MP_PASTORS are ranked: they always
