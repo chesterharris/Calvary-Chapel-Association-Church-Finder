@@ -20,7 +20,6 @@ import { KKJC_SCHEDULE } from './radioSchedules/kkjc.js';
 import { KFLK_SCHEDULE } from './radioSchedules/kflk.js';
 import { WXMB_SCHEDULE } from './radioSchedules/wxmb.js';
 import { CROSSWAY_SCHEDULE } from './radioSchedules/crossway.js';
-import { FAITHFM_SCHEDULE } from './radioSchedules/faithfm.js';
 import { WJCX_SCHEDULE } from './radioSchedules/wjcx.js';
 import { KRTM_SCHEDULE } from './radioSchedules/krtm.js';
 import { KWLK_SCHEDULE } from './radioSchedules/kwlk.js';
@@ -5285,27 +5284,27 @@ const RADIO_STATIONS = [
     staticCoverThumbUrl: '/crossway-icon-128.png'
   },
   {
-    // Brand-new station, not a previous rejection/removal - Larry supplied
-    // the player page source directly. Now-playing endpoint
-    // (?c=Faith%20FM&_=<ts> on the aio-radio player) returns only a bare
-    // {"cache-time":14} heartbeat, no title/artist at all, so this went
-    // straight to the published schedule instead - see
-    // src/radioSchedules/faithfm.js for the full transcription notes,
-    // including the weekday grid's per-day overrides and the Saturday
-    // page's own missing host cell.
+    // Faith FM was first wired up (2026-09-22) on the publishedschedule
+    // provider because its now-playing call returned only a bare
+    // {"cache-time":14} heartbeat. By 2026-12-22 the station had switched
+    // metadata on (artist/title/image for every program and song, and its own
+    // Now Playing page was correct while the published schedule pages were
+    // out of date), so it now reads that live feed (provider 'aioradio').
+    // No schedule fallback on purpose: the published schedule is the less
+    // reliable source. src/radioSchedules/faithfm.js is kept on disk for
+    // reference but is no longer imported.
     id: 'faithfm',
     displayName: 'Faith FM',
     cityState: 'Eastern Long Island, NY',
     homePage: 'https://hamptonschristian.com/faithfm/',
-    provider: 'publishedschedule',
-    schedule: FAITHFM_SCHEDULE,
+    provider: 'aioradio',
+    host: 'us7.maindigitalstream.com',
+    playerId: '2754',
+    channel: 'Faith FM',
     streamUrl: 'https://us2.streamingpulse.com/ssl/7176',
-    // Static station logo, not per-program art - same reasoning as the
-    // other publishedschedule stations' staticCoverUrl above. Larry's own
-    // lighthouse-badge logo - see src/radioSchedules/faithfm.js's header
-    // comment for the background-removal/padding treatment (this one
-    // needed the same white-flood-fill treatment as KFLK/KKJC, unlike the
-    // last two stations' already-finished badges).
+    // Fallback logo for when the feed carries no image. A live per-program /
+    // per-song image from the feed wins whenever it is present (see the
+    // coverUrl line in fetchStationNowPlaying).
     staticCoverUrl: '/faithfm-icon.png',
     staticCoverThumbUrl: '/faithfm-icon-128.png'
   },
@@ -6042,6 +6041,61 @@ function parseStreamingRadIoJson(rawJson) {
   };
 }
 
+// Extracts now-playing info from an "aio-radio" player (hosted on
+// {host}/{playerId}/ - first station: Faith FM, Eastern Long Island, NY).
+// Endpoint: https://{host}/{playerId}/?c={channel name}&_={timestamp}
+//
+// Confirmed responses (2026-12-22, real):
+//   program: {"cache-time":14,"artist":"<host name>",
+//             "title":"GI2026-12-22 -  Grace Infusion",
+//             "image":"tmp\/images\/<name>.jpg"}
+//   song:    {"cache-time":14,"artist":"Andy Williams",
+//             "title":"Silver Bells -  Merry Christmas",
+//             "image":"\/\/de5.streamingpulse.com\/app\/cache\/andy.williams.jpeg"}
+// Before the station switched its metadata on, the same call returned only
+// {"cache-time":14} - that (no title) comes back here as a blank title.
+//
+// - Programs arrive as a playout file label: "<code><air date> - <program>"
+//   (GI2026-12-22). The code + date prefix is stripped so only the program
+//   name shows. Songs are left as sent, with the doubled space collapsed.
+// - The image is either a path relative to the player page ({host}/{playerId}/)
+//   or protocol-relative (//host/path); both are made absolute https URLs.
+//   No image -> null, and the station's static logo is used instead.
+// - There is no timestamp in the response, so a stuck feed can't be detected
+//   from the data itself.
+function parseAioRadioJson(rawJson, station) {
+  let data;
+  try {
+    data = JSON.parse(rawJson);
+  } catch (err) {
+    throw new Error('Invalid aio-radio JSON response');
+  }
+
+  const clean = function(v) {
+    return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+  };
+  let title = clean(data && data.title);
+  // "GI2026-12-22 - Grace Infusion" -> "Grace Infusion"
+  title = title.replace(/^[A-Za-z0-9_]*?\d{4}-\d{2}-\d{2}\s*-\s*/, '');
+  const artist = clean(data && data.artist);
+
+  let coverUrl = null;
+  const rawImage = clean(data && data.image);
+  if (rawImage) {
+    if (rawImage.indexOf('//') === 0) {
+      coverUrl = 'https:' + rawImage;
+    } else if (/^https:\/\//i.test(rawImage)) {
+      coverUrl = rawImage;
+    } else if (/^http:\/\//i.test(rawImage)) {
+      coverUrl = 'https://' + rawImage.slice(7);
+    } else if (station && station.host && station.playerId) {
+      coverUrl = 'https://' + station.host + '/' + station.playerId + '/' + encodeURI(rawImage.replace(/^\/+/, ''));
+    }
+  }
+
+  return { title: title, artist: artist, coverUrl: coverUrl };
+}
+
 // Extracts now-playing info from Radio.co's official public status API
 // (https://public.radio.co/stations/{stationId}/status) - a well-
 // documented platform, unlike most other providers in this file which
@@ -6294,6 +6348,15 @@ const RADIO_PROVIDERS = {
       return 'https://streamingrad.io/streaming-audio/live.php?action=metadata&id_player=' + station.idPlayer;
     },
     parse: parseStreamingRadIoJson
+  },
+  aioradio: {
+    // "aio-radio" player hosted on maindigitalstream.com (audio itself on
+    // streamingpulse.com). Needs station.host, station.playerId and
+    // station.channel - see parseAioRadioJson above.
+    buildNowPlayingUrl: function(station) {
+      return 'https://' + station.host + '/' + station.playerId + '/?c=' + encodeURIComponent(station.channel) + '&_=' + Date.now();
+    },
+    parse: parseAioRadioJson
   },
   radioco: {
     buildNowPlayingUrl: function(station) {

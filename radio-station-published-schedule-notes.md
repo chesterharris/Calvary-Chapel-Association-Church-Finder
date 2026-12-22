@@ -764,6 +764,17 @@ Ninth station wired up on this provider, 2026-09-22. Data lives in
 
 ### Faith FM (Eastern Long Island, NY)
 
+**UPDATE 2026-12-22: Faith FM is NO LONGER a published-schedule station.**
+Larry noticed the stream wasn't playing what our schedule claimed (the
+station's published schedule pages hadn't been updated) while the station's
+own Now Playing page was correct, and found that the `maindigitalstream.com`
+now-playing call had started returning real data. It now runs on the new
+`aioradio` provider (see `radio-station-providers-notes-consolidated.md`),
+with no schedule fallback - the published schedule is the less reliable
+source. `src/radioSchedules/faithfm.js` is kept on disk for reference but is
+no longer imported by the Worker, and the 60-day schedule check skips this
+station. The rest of this section is the original (2026-09-22) write-up.
+
 Tenth station wired up on this provider, 2026-09-22. Data lives in
 `src/radioSchedules/faithfm.js`.
 

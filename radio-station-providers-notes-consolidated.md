@@ -2076,6 +2076,25 @@ or whether it's configurable per station (same "don't assume one instance
 speaks for the whole platform" caveat as Live365 above) - worth checking
 the actual response, not assuming, if another `aio-radio` station comes up.
 
+**UPDATE 2026-12-22: the aio-radio player now serves metadata - Faith FM
+moved off `publishedschedule` to a new `aioradio` provider.** Endpoint:
+`https://us7.maindigitalstream.com/{playerId}/?c={channel name}&_={ts}`
+(Faith FM: playerId `2754`, channel `Faith FM`). Real responses:
+`{"cache-time":14,"artist":"<host>","title":"GI2026-12-22 -  Grace Infusion",
+"image":"tmp\/images\/<name>.jpg"}` for a program, and
+`{"cache-time":14,"artist":"Andy Williams","title":"Silver Bells -  Merry
+Christmas","image":"\/\/de5.streamingpulse.com\/app\/cache\/andy.williams.jpeg"}`
+for a song. Notes: programs come as a playout file label (code + air date +
+" - " + program) - `parseAioRadioJson` strips the code/date; songs keep their
+text with the doubled space collapsed; the image is either relative to the
+player page (`tmp/images/...`, resolved against `https://{host}/{playerId}/`)
+or protocol-relative (`//host/path`); the response has NO timestamp, so a
+stuck feed can't be detected from the data itself. The old "never returns a
+title/artist" statement above was true when written (2026-09-22); the station
+switched metadata on later - so recheck a station that looks metadata-less
+now and then. Other `aio-radio` stations would need the same three fields
+(host, playerId, channel) on their entry.
+
 **Radiojar** - first seen via KKJC (McMinnville, OR), confirmed dead there
 (see the `publishedschedule` write-up in
 `radio-station-published-schedule-notes.md`): `https://proxy.radiojar.com/
