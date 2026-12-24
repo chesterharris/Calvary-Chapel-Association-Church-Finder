@@ -14236,6 +14236,22 @@
     });
   }
 
+  // Turns what the admin typed into a full YouTube address. On a phone the
+  // full link is hard to copy but the @handle is easy to read and type, so
+  // the box accepts either: "@ChurchName", "ChurchName" (no @), or
+  // "@ChurchName/streams" become https://www.youtube.com/@ChurchName...,
+  // and anything else (a full link, with or without https://) is passed
+  // through unchanged. Used for Test AND Save, so what was tested is exactly
+  // what gets saved.
+  function adminAlertNormalizeYoutube(raw) {
+    let v = String(raw || '').trim().replace(/^[<(\s]+|[>)\s]+$/g, '');
+    if (!v) return '';
+    if (/^%40/i.test(v)) v = '@' + v.slice(3);
+    if (/^@[^\/\s?#]+(\/[^\s]*)?$/.test(v)) return 'https://www.youtube.com/' + v;
+    if (/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(v) && !/\.(com|net|org|be)$/i.test(v)) return 'https://www.youtube.com/@' + v;
+    return v;
+  }
+
   function adminAlertSearchUrl(name) {
     return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name).replace(/%20/g, '+');
   }
@@ -14315,14 +14331,24 @@
 
     // Step 3 - paste, test, save
     const s3 = el('div', 'admin-alert-step');
-    s3.appendChild(el('div', 'admin-alert-step-label', '3. Paste the new link'));
+    s3.appendChild(el('div', 'admin-alert-step-label', '3. Enter the new @handle or link'));
     const input = el('input', 'aa-input');
     input.type = 'url';
-    input.placeholder = 'https://www.youtube.com/@ChurchName';
+    input.placeholder = '@ChurchName or full YouTube link';
     input.setAttribute('inputmode', 'url');
     input.setAttribute('autocomplete', 'off');
     input.setAttribute('autocapitalize', 'off');
     s3.appendChild(input);
+    // Shows the full address that will actually be tested and saved, so a
+    // typed @handle can be double-checked before pressing Test.
+    const preview = el('div', 'admin-alert-result');
+    s3.appendChild(preview);
+    function updatePreview() {
+      const full = adminAlertNormalizeYoutube(input.value);
+      const typed = input.value.trim();
+      preview.className = 'admin-alert-result';
+      preview.textContent = full && full !== typed ? 'Will use: ' + full : '';
+    }
     const testBtn = el('button', 'aa-btn secondary', 'Test link');
     testBtn.type = 'button';
     const saveBtn = el('button', 'aa-btn', 'Save');
@@ -14340,14 +14366,15 @@
     let testedValue = null;
     function setResult(kind, msg) { result.className = 'admin-alert-result' + (kind ? ' ' + kind : ''); result.textContent = msg || ''; }
     input.addEventListener('input', function() {
+      updatePreview();
       testedValue = null;
       saveBtn.disabled = true;
       saveBtn.textContent = 'Save';
       setResult('', '');
     });
     testBtn.addEventListener('click', async function() {
-      const value = input.value.trim();
-      if (!value) { setResult('bad', 'Paste a YouTube link first.'); return; }
+      const value = adminAlertNormalizeYoutube(input.value);
+      if (!value) { setResult('bad', 'Enter the @handle or paste a YouTube link first.'); return; }
       testBtn.disabled = true;
       setResult('', 'Testing…');
       try {
@@ -14380,7 +14407,7 @@
       }
     });
     saveBtn.addEventListener('click', async function() {
-      const value = input.value.trim();
+      const value = adminAlertNormalizeYoutube(input.value);
       if (!value || value !== testedValue) return;
       saveBtn.disabled = true;
       testBtn.disabled = true;
