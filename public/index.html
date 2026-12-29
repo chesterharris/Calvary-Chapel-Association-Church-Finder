@@ -13480,10 +13480,19 @@
     }
     return v;
   }
+  // Stations whose feed shows a pastor's name as a stand-in when nothing is
+  // scheduled (The Voice sends "Tyler Warner --" between programs). A title
+  // that is ONLY that stand-in doesn't count as the pastor being on air; a
+  // real program title that includes the name still does.
+  const MP_PLACEHOLDER_TITLES = { thevoice: [' tyler warner '] };
+  function mpIsPlaceholderTitle(station) {
+    const list = MP_PLACEHOLDER_TITLES[station.id];
+    return !!(list && station.title && list.indexOf(mpNorm(station.title)) !== -1);
+  }
   function mobilePickerStationMatches(station, needleLower) {
     const n = mpNorm(needleLower);
     if (n.length <= 2) return false;
-    return !!((station.title && mpNorm(station.title).indexOf(n) !== -1) ||
+    return !!((station.title && !mpIsPlaceholderTitle(station) && mpNorm(station.title).indexOf(n) !== -1) ||
       (station.artist && mpNorm(station.artist).indexOf(n) !== -1));
   }
 
