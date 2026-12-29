@@ -3339,7 +3339,7 @@
      one cached file serves every tile and every face chip. A tile is as
      tall as its reel is wide, so the strip can be moved in percentages. */
   .mp-tile, .mp-face {
-    background-image: url('/pastors/pastors-sprite.jpg?v=9');
+    background-image: url('/pastors/pastors-sprite.jpg?v=10');
     background-repeat: no-repeat;
   }
   .mp-slot {
@@ -3380,7 +3380,7 @@
     box-shadow: inset 0 9px 10px -7px rgba(0, 0, 0, 0.6), inset 0 -9px 10px -7px rgba(0, 0, 0, 0.6);
   }
   .mp-reel-strip { will-change: transform; }
-  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 600%; }
+  .mp-tile { width: 100%; aspect-ratio: 1 / 1; background-size: 700% 700%; }
   .mp-tile-wild {
     display: flex;
     align-items: center;
@@ -3454,7 +3454,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background-size: 1400% 1200%;
+    background-size: 1400% 1400%;
     box-shadow: 0 0 0 2px var(--ring, var(--brass)), 0 0 0 3px rgba(0, 0, 0, 0.25);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -12491,10 +12491,10 @@
   // reused as the ring on that pastor's face chip. Chuck is always black
   // and Sandy always brick; the rest share the evergreen / brass / paper /
   // gold tiles. See runMobilePickerSlots.
-  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=9';
+  const MP_SPRITE_URL = '/pastors/pastors-sprite.jpg?v=10';
   // The sprite is a grid of square tiles, MP_SPRITE_COLS across, in rank order.
   const MP_SPRITE_COLS = 7;
-  const MP_SPRITE_ROWS = 6; // ceil(pastors / cols)
+  const MP_SPRITE_ROWS = 7; // ceil(pastors / cols)
   const MP_PASTORS = [
     { name: 'Chuck Smith', short: 'Chuck', needles: ['chuck smith'], color: '#0f1311' },
     { name: 'Sandy Adams', short: 'Sandy', needles: ['sandy adams', 'chapter by chapter'], color: '#c1562f' },
@@ -12539,7 +12539,8 @@
     { name: 'Al Pittman', short: 'Al', needles: ['al pittman', 'dwelling place'], color: '#2f4b3c' },
     { name: 'Clarke Lauffer', short: 'Clarke', needles: ['clarke lauffer', 'living waters of grace'], color: '#a68a4a' },
     { name: 'David Johnston', short: 'David', needles: ['david johnston', 'faith comes by hearing'], color: '#f6f4ee' },
-    { name: 'James Kaddis', short: 'James', needles: ['james kaddis', 'light on a hill'], color: '#f2c76e' }
+    { name: 'James Kaddis', short: 'James', needles: ['james kaddis', 'light on a hill'], color: '#f2c76e' },
+    { name: 'Xavier Ries', short: 'Xavier', needles: ['xavier ries', 'simple truths'], color: '#2f4b3c' }
   ];
   const MP_REEL_COUNT = 3;
   // The first MP_RANKED_COUNT pastors in MP_PASTORS are ranked: they always
