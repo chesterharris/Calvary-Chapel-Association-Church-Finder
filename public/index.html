@@ -9238,20 +9238,23 @@
   //
   // On a phone the featured video title is one line and anything past the
   // right edge is cut off with "...". When that happens the title slides
-  // slowly to its end and back, BOUNCES times in a row, for 5 seconds in
-  // total, then rests on the start - the same look as before. Five seconds
-  // or less means it needs no pause button (WCAG 2.2.2). To change how
-  // many bounces fit in the 5 seconds, change BOUNCES below (each bounce
-  // is one trip to the end and back; more bounces means faster movement). It does not run when the visitor has asked
+  // to its end ONCE, slowly enough to read (FORWARD_MS), rests there
+  // (HOLD_MS), then glides quickly back to the start (BACK_MS) - the three
+  // add up to 5 seconds, and it then rests on the start, the same look as
+  // before. Five seconds or less means it needs no pause button (WCAG
+  // 2.2.2). Only the trip forward has to be readable, so the trip back is
+  // short; to read more slowly, give FORWARD_MS more of the 5 seconds.
+  // It does not run when the visitor has asked
   // their phone to reduce motion, when the title already fits, or on
   // desktop; touching the banner stops it at once. The Manage Featured
   // Video phone preview uses the same function, so the admin sees exactly
   // what visitors see.
   window.ccaFeaturedScroll = (function() {
-    var TOTAL_MS = 5000;          // hard cap: never moves for longer than 5 seconds
-    var BOUNCES = 2;              // trips to the end and back within TOTAL_MS
-    var HOLD_MS = 150;            // short rest at the far end of each trip
-    function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+    var FORWARD_MS = 3400;        // slow slide to the end of the title (the part you read)
+    var HOLD_MS = 500;            // rest at the end
+    var BACK_MS = 1100;           // quick glide back to the start
+    var TOTAL_MS = FORWARD_MS + HOLD_MS + BACK_MS;   // keep this at 5000 or less: never moves for longer than 5 seconds
+    function ease(t) { return 0.5 - 0.5 * Math.cos(Math.PI * t); }   // gentle start and stop, nearly even speed in between
     function reduceMotion() {
       try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
     }
@@ -9264,8 +9267,6 @@
       var dist = overflowAmount(el);
       if (dist < 2) return null;
       var cancelled = false, raf = 0, start = 0;
-      var cycleMs = TOTAL_MS / BOUNCES;            // one trip to the end and back
-      var moveMs = (cycleMs - HOLD_MS) / 2;        // time for each direction
       function finish() {
         cancelled = true;
         if (raf) cancelAnimationFrame(raf);
@@ -9278,11 +9279,10 @@
         if (!start) start = now;
         var t = now - start;
         if (t >= TOTAL_MS) { finish(); return; }
-        var c = t % cycleMs;                       // position inside the current bounce
         var x;
-        if (c < moveMs) x = ease(c / moveMs);                          // slide to the end
-        else if (c < moveMs + HOLD_MS) x = 1;                          // brief rest
-        else x = 1 - ease((c - moveMs - HOLD_MS) / moveMs);            // slide back
+        if (t < FORWARD_MS) x = ease(t / FORWARD_MS);                  // slow slide to the end
+        else if (t < FORWARD_MS + HOLD_MS) x = 1;                      // rest
+        else x = 1 - ease((t - FORWARD_MS - HOLD_MS) / BACK_MS);       // quick glide back
         el.scrollLeft = Math.round(x * dist);
         raf = requestAnimationFrame(frame);
       }
