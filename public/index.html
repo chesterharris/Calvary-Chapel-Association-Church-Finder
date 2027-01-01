@@ -89,6 +89,23 @@
     row-gap: 8px;
     border-bottom: 3px solid var(--brass);
   }
+  /* Winter snow in the header only (see the winter-snow script at the end of
+     the page). The canvas is the header's first child, so everything after it
+     in the header paints on top; the three header blocks below are made
+     position:relative (no z-index, no new stacking context - the mobile menu
+     still sits above the map) so the flakes drift BEHIND the logo, search box
+     and buttons. It never takes clicks and is not read out by screen readers. */
+  #winterSnow {
+    display: none;
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  header.snow-on #winterSnow { display: block; }
+  header.snow-on .header-title,
+  header.snow-on .search-column,
+  header.snow-on .header-actions { position: relative; }
   /* Relocated from the header into the map's own bottom-right corner (see
      the JS right after the layer-switcher setup, near baselayerchange) -
      positioned relative to the Leaflet map container it's now appended
@@ -4207,6 +4224,7 @@
 <body class="">
 <div id="app">
   <header>
+    <canvas id="winterSnow" aria-hidden="true"></canvas>
     <div class="header-title">
       <img src="/CCA-Finder-logo.svg" alt="CCA Finder" class="header-logo">
     </div>
@@ -14630,6 +14648,152 @@
   // if it never reports (very slow or failed check), count the visit as a normal visitor after 10s.
   if (window.__ccaAdminResolved) window.ccaStartAnalytics(!!window.isAdmin);
   else setTimeout(function () { window.ccaStartAnalytics(false); }, 10000);
+})();
+</script>
+<script>
+// ---- Winter snow (header only) ----
+//
+// A light, slow snowfall behind the header's logo, search box and buttons -
+// nothing on the map, the menus or any panel. Small white and pale-blue
+// flakes fall with a little sideways sway and a gentle shared breeze; near
+// flakes are bigger, faster and brighter than far ones (depth), and the bigger
+// ones are drawn as tiny six-armed crystals that slowly tumble. Plain canvas,
+// no library, no extra file or request, so it costs nothing extra to host.
+//
+// When it runs: December 1 through the end of February (the page's own
+// clock). Test or override any time of year with  ?snow=1  (force on) or
+// ?snow=0  (force off) on the address. It does not run when the visitor's
+// phone or computer asks for reduced motion, and it pauses while the tab is
+// hidden. To change the season, edit SNOW_FROM / SNOW_TO below (month 1-12).
+(function() {
+  var SNOW_FROM = 12, SNOW_TO = 2;          // December .. February
+  var header = document.querySelector('header');
+  var canvas = document.getElementById('winterSnow');
+  if (!header || !canvas || !canvas.getContext) return;
+
+  var force = null;
+  try { var q = new URLSearchParams(location.search).get('snow'); if (q === '1') force = true; else if (q === '0') force = false; } catch (e) {}
+  function inSeason() {
+    var m = new Date().getMonth() + 1;
+    return SNOW_FROM <= SNOW_TO ? (m >= SNOW_FROM && m <= SNOW_TO) : (m >= SNOW_FROM || m <= SNOW_TO);
+  }
+  var wanted = force !== null ? force : inSeason();
+  var reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced() { return !!(reduceQuery && reduceQuery.matches); }
+  if (!wanted) return;
+
+  var ctx = canvas.getContext('2d');
+  var dpr = 1, W = 0, H = 0, flakes = [], raf = 0, last = 0, clock = 0, running = false;
+  var dotSprite = null, crystalSprite = null;
+  var COLORS = ['255,255,255', '255,255,255', '222,240,255', '200,226,250'];   // white, with some pale blue
+
+  // Pre-drawn images, so each frame is only a few dozen drawImage calls.
+  function makeSprites() {
+    var S = 32, c = document.createElement('canvas'); c.width = c.height = S;
+    var g = c.getContext('2d'), grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.45, 'rgba(255,255,255,0.85)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); g.fill();
+    dotSprite = c;
+    var c2 = document.createElement('canvas'); c2.width = c2.height = S;
+    var h = c2.getContext('2d'); h.translate(S / 2, S / 2); h.strokeStyle = '#fff'; h.lineWidth = 2.2; h.lineCap = 'round';
+    for (var i = 0; i < 6; i++) {
+      h.save(); h.rotate(i * Math.PI / 3);
+      h.beginPath(); h.moveTo(0, 0); h.lineTo(0, -S * 0.42); h.stroke();       // arm
+      h.lineWidth = 1.5; h.beginPath(); h.moveTo(0, -S * 0.24); h.lineTo(-S * 0.1, -S * 0.34); h.moveTo(0, -S * 0.24); h.lineTo(S * 0.1, -S * 0.34); h.stroke();  // little branches
+      h.lineWidth = 2.2; h.restore();
+    }
+    crystalSprite = c2;
+  }
+  // Tint a sprite once per colour (white sprite -> pale blue etc.) so flakes can differ in colour cheaply.
+  var tinted = {};
+  function tintedSprite(base, key, rgb) {
+    var id = key + rgb;
+    if (tinted[id]) return tinted[id];
+    var c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+    var g = c.getContext('2d'); g.drawImage(base, 0, 0);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(' + rgb + ')'; g.fillRect(0, 0, c.width, c.height);
+    return (tinted[id] = c);
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function spawn(f, anywhere) {
+    var d = Math.pow(Math.random(), 1.4);                 // most flakes are far (small), a few are near (big)
+    f.depth = d;
+    f.size = 2.6 + d * 6.4;                               // drawn width in CSS px: 2.6 .. 9
+    f.speed = 9 + d * 20 + rand(0, 5);                    // px per second, down
+    f.alpha = 0.4 + d * 0.55;                             // far = faint, near = brighter
+    f.x = rand(-10, W + 10);
+    f.y = anywhere ? rand(-4, H) : rand(-12, -2);
+    f.swayAmp = rand(3, 11) * (0.5 + d);                  // px per second of side-to-side speed
+    f.swayFreq = rand(0.35, 0.9);
+    f.phase = rand(0, 6.28);
+    f.spin = rand(-1.1, 1.1) * (0.4 + d);                 // radians per second
+    f.angle = rand(0, 6.28);
+    f.crystal = d > 0.5;                                  // only the bigger flakes show arms
+    f.color = COLORS[(Math.random() * COLORS.length) | 0];
+    f.sprite = tintedSprite(f.crystal ? crystalSprite : dotSprite, f.crystal ? 'c' : 'd', f.color);
+  }
+  function resize() {
+    var r = header.getBoundingClientRect();
+    var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (w === W && h === H && canvas.width) return;
+    W = w; H = h; dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    var want = Math.max(16, Math.min(70, Math.round(W / 20)));   // ~70 on a wide desktop, ~20 on a phone
+    while (flakes.length < want) { var f = {}; spawn(f, true); flakes.push(f); }
+    if (flakes.length > want) flakes.length = want;
+    flakes.forEach(function(f) { if (f.x > W + 10) f.x = rand(0, W); if (f.y > H) f.y = rand(-4, H); });
+  }
+
+  function frame(now) {
+    raf = 0;
+    if (!running) return;
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now; clock += dt;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    var breeze = Math.sin(clock * 0.27) * 5 + 3;          // slow shared push, px per second
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.y += f.speed * dt;
+      f.x += (Math.sin(clock * f.swayFreq + f.phase) * f.swayAmp + breeze * (0.4 + f.depth)) * dt;
+      f.angle += f.spin * dt;
+      if (f.y > H + 6) spawn(f, false);
+      if (f.x < -12) f.x = W + 8; else if (f.x > W + 12) f.x = -8;
+      // fade in at the top and out at the bottom so nothing pops or hits the brass border
+      var edge = Math.min(1, Math.max(0, (f.y + 2) / 10), Math.max(0, (H - f.y) / (H * 0.35 + 4)));
+      ctx.globalAlpha = f.alpha * edge;
+      var s = f.size;
+      if (f.crystal) {
+        ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.angle);
+        ctx.drawImage(f.sprite, -s / 2, -s / 2, s, s);
+        ctx.restore();
+      } else {
+        ctx.drawImage(f.sprite, f.x - s / 2, f.y - s / 2, s, s);
+      }
+    }
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (running || reduced() || document.hidden) return;
+    if (!dotSprite) makeSprites();
+    header.classList.add('snow-on');
+    resize();
+    running = true; last = 0;
+    raf = requestAnimationFrame(frame);
+  }
+  function stop(hideIt) {
+    running = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (hideIt) { header.classList.remove('snow-on'); if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  }
+  document.addEventListener('visibilitychange', function() { if (document.hidden) stop(false); else start(); });
+  if (reduceQuery && reduceQuery.addEventListener) reduceQuery.addEventListener('change', function() { if (reduced()) stop(true); else start(); });
+  if (window.ResizeObserver) new ResizeObserver(function() { if (running) resize(); }).observe(header);
+  else window.addEventListener('resize', function() { if (running) resize(); });
+  start();
 })();
 </script>
 </body></html>
