@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { checkChurch, baseHost, isFacebookHost, detectParkedSignature, detectBotChallenge, describeStatus, isDnsFailure, applyDeepCheckResult } from './check-links.mjs';
 
-const opts = { timeoutMs: 5000, userAgent: 'test-agent', retries: 1 };
+const opts = { timeoutMs: 5000, userAgent: 'test-agent', retries: 1, serverErrorRetryDelayMs: 0 };
 
 function mockResponse({ status = 200, url, redirected = false, headers = {}, text = '' }) {
   const h = new Map(Object.entries(headers));
@@ -240,8 +240,58 @@ async function run() {
     async () => {
       const r = await checkChurch({ id: 6, name: 'Broken Server Church', website: 'https://brokenserver.example.org' }, opts);
       check('HTTP 503 -> server5xx', r.category === 'server5xx');
+      check('server5xx outcome is deep-check eligible (a firewall can fake a 5xx)', !!r.deepCheckUrl);
+      check('server5xx outcome is flagged for a manual look until the deep check clears it', r.needsManualCheck === true);
+
+      // What the real-browser recheck does with it.
+      const fine = applyDeepCheckResult(r, { ok: true, status: 200, finalUrl: r.deepCheckUrl });
+      check('5xx that opens fine in a real browser -> confirmedByBrowser', fine.category === 'confirmedByBrowser' && fine.needsManualCheck === false);
+      const stillDown = applyDeepCheckResult(r, { ok: false, status: 500, error: 'HTTP 500 (Internal Server Error)' });
+      check('5xx the real browser also gets -> stays server5xx', stillDown.category === 'server5xx');
+      check('5xx confirmed by the browser is not sent to manual review', stillDown.needsManualCheck === false);
+      check('5xx confirmed by the browser says so in the detail', stillDown.row.detail.includes('real browser'));
     }
   );
+
+  // 6b. A 502 that goes away on the automatic retry is a pass, and the retry really happens.
+  {
+    let calls = 0;
+    await withMockFetch(
+      async (url) => (++calls === 1 ? mockResponse({ status: 502, url }) : mockResponse({ status: 200, url, headers: { 'content-type': 'text/html' }, text: '<html><body>Welcome to our church</body></html>' })),
+      async () => {
+        const r = await checkChurch({ id: 61, name: 'Blip Church', website: 'https://blip.example.org' }, opts);
+        check('502 then 200 on the retry -> passed', r.category === 'passed');
+        check('the 5xx was retried exactly once', calls === 2);
+      }
+    );
+  }
+
+  // 6c. With retries off, a 5xx is asked about once only.
+  {
+    let calls = 0;
+    await withMockFetch(
+      async (url) => { calls++; return mockResponse({ status: 520, url }); },
+      async () => {
+        const r = await checkChurch({ id: 62, name: 'No Retry Church', website: 'https://noretry.example.org' }, { ...opts, retries: 0 });
+        check('retries=0: 520 -> server5xx after a single request', r.category === 'server5xx' && calls === 1);
+      }
+    );
+  }
+
+  // 6d. A 5xx followed by a network failure on the retry keeps the 5xx answer.
+  {
+    let calls = 0;
+    await withMockFetch(
+      async (url) => {
+        if (++calls === 1) return mockResponse({ status: 502, url });
+        const err = new Error('other side closed'); throw err;
+      },
+      async () => {
+        const r = await checkChurch({ id: 63, name: 'Flaky Church', website: 'https://flaky.example.org' }, opts);
+        check('502 then a dropped connection -> still server5xx (not unreachable)', r.category === 'server5xx');
+      }
+    );
+  }
 
   // 7. DNS failure -> unreachable.
   await withMockFetch(

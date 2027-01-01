@@ -36,6 +36,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SOURCE_URL = 'https://cca-finder.calvary.workers.dev/api/churches';
 const DEFAULT_CONCURRENCY = 10;
 const DEFAULT_TIMEOUT_MS = 15000;
+const SERVER_ERROR_RETRY_DELAY_MS = 3000; // pause before re-asking a site that answered 5xx
 const DEFAULT_RETRIES = 1; // extra attempts after the first, on network/timeout errors only
 // Phase 2 (optional): re-visit likely false positives with a real browser.
 // Slower per-URL than the plain fetch check, so a smaller concurrency and a
@@ -333,15 +334,32 @@ async function fetchWithTimeout(url, { timeoutMs, userAgent }) {
 export async function checkUrl(url, opts) {
   const attempts = 1 + Math.max(0, opts.retries || 0);
   let lastError;
+  let lastServerError = null; // the 5xx response from an earlier attempt, kept in case the retry then fails outright
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
       const response = await fetchWithTimeout(url, opts);
+      // A 5xx gets one more try after a longer pause: gateway errors are
+      // often momentary (a busy host, a firewall that rate-limited a burst
+      // of requests), and the second try frequently comes back 200.
+      if (response.status >= 500 && attempt < attempts - 1) {
+        try {
+          response.body?.cancel?.();
+        } catch {
+          /* ignore */
+        }
+        lastServerError = response;
+        await sleep(opts.serverErrorRetryDelayMs ?? SERVER_ERROR_RETRY_DELAY_MS);
+        continue;
+      }
       return { ok: true, response };
     } catch (err) {
       lastError = err;
       if (attempt < attempts - 1) await sleep(1000);
     }
   }
+  // Only a 5xx from the first attempt followed by a network failure on the
+  // retry gets here with a response in hand - the 5xx is still the better answer.
+  if (lastServerError) return { ok: true, response: lastServerError };
   return { ok: false, error: lastError };
 }
 
@@ -447,10 +465,19 @@ export async function checkChurch(church, opts) {
   }
 
   if (status >= 500) {
+    // A 5xx is NOT a reliable "the site is down" signal: the firewalls
+    // sitting in front of many church sites (Cloudflare, host-level WAFs,
+    // reverse proxies) routinely answer a script with a 502 "Bad Gateway"
+    // or Cloudflare's 520 "Unknown Error" while the same address opens fine
+    // in a real browser - Larry found 11 of 12 5xx rows in the 2027-01-01
+    // report opened fine by hand. So a 5xx is a deep-check candidate like a
+    // 403 is; a site that really is down gives the real browser the same
+    // error, and stays listed here. (checkUrl() also retries a 5xx once
+    // after a short pause, for the genuinely-transient ones.)
     const detail = describeStatus(status);
     return hadMarker
-      ? { category: 'markerStillBroken', row: { ...row, detail }, deepCheckUrl: null, needsManualCheck: false }
-      : { category: 'server5xx', row: { ...row, detail }, deepCheckUrl: null, needsManualCheck: false };
+      ? { category: 'markerStillBroken', row: { ...row, detail }, deepCheckUrl: row.checkedUrl, needsManualCheck: true }
+      : { category: 'server5xx', row: { ...row, detail }, deepCheckUrl: row.checkedUrl, needsManualCheck: true };
   }
 
   if (status >= 400) {
