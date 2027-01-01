@@ -1132,3 +1132,13 @@ comment lists every judgment call).
   of the width) at 512 px, plus a 128 px thumbnail. The station has no
   per-program art.
 - Covered by the consolidated 60-day schedule re-check automatically.
+
+### KCZN (McAllen, TX - Calvary Chapel McAllen Metro)
+Moved here 2026-12-31 from the `shoutcast` live feed. Data lives in `src/radioSchedules/kczn.js` (Central time).
+- Why: the SHOUTcast feed (`https://s27.myradiostream.com/15446/stats?json=1`) works but its `songtitle` was empty, and the station's own website does not read it. Watching the website's network traffic with the browser extension showed NO now-playing requests at all: the "On the air now / Next on air" box is worked out in the visitor's browser from one static file, `https://kczncitizenradio.org/js/schedule.js` (plus `core.js` / `app.js`). The home page text even lists "Coming up" times from the same data.
+- The source file is tidy and is the only file the station edits: `HOSTS` (program -> host), `WEEKDAY` (labelled Monday to Thursday, 12-hour times, 47 entries), `FRIDAY_CHANGES` (empty, so Friday = weekday), and `WEEKEND_BLOCK` (10 entries for a 6-hour block that repeats 4 times on BOTH Saturday and Sunday). A program lasts until the next one starts.
+- Converted exactly: 47 weekday entries, 40 weekend entries (10 x 4), same list for Saturday and Sunday. Tested at six times against the website's own behaviour (e.g. 5-6 PM Central = The Daily Anchor, 6:00 PM = SearchLight).
+- Re-check (covered by the 60-day runbook): open the source file in a browser and compare with kczn.js. Quick way for a later session: Claude in Chrome, navigate to the file, read the page text.
+- No station logo yet (no `staticCoverUrl`), so the mini player shows its generic fallback. Adding one needs a logo image from the station.
+- Weekends now carry "Boldly Speaking" (Ron Dozler) and "Live With Ryan Ries", which the pastor reels match by name/program.
+

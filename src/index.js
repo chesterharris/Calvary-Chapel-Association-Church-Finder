@@ -23,6 +23,7 @@ import { CROSSWAY_SCHEDULE } from './radioSchedules/crossway.js';
 import { WJCX_SCHEDULE } from './radioSchedules/wjcx.js';
 import { KRTM_SCHEDULE } from './radioSchedules/krtm.js';
 import { KWLK_SCHEDULE } from './radioSchedules/kwlk.js';
+import { KCZN_SCHEDULE } from './radioSchedules/kczn.js';
 import { WDHP_SCHEDULE } from './radioSchedules/wdhp.js';
 // KYYR_SCHEDULE import removed 2026-09-23 along with the station itself -
 // see the comment at the end of RADIO_STATIONS. The data file
@@ -5489,26 +5490,24 @@ const RADIO_STATIONS = [
     streamUrl: 'https://streaming.live365.com/a28002'
   },
   {
-    // Added 2026-11-28. KCZN 105.9 LPFM, an outreach of Calvary Chapel
-    // McAllen Metro. The stream is a SHOUTcast v2 server on MyRadioStream
-    // (s27, port 15446). Larry checked the station's own played.html page
-    // (http://s27.myradiostream.com:15446/played.html?sid=1, the feed its
-    // website player reads) and it lists real program and song titles, e.g.
-    // "<Host> - Chapter & Verse 11-27-2026", so the live feed is the data
-    // source; no published schedule was needed. (The site's schedule page
-    // exists but its weekend table stops at 4:30 am.) The stream also plays
-    // over HTTPS at the /15446/ path, so host + '/stats?json=1' is assumed
-    // to work through the same path the way shoutcheap's /proxy/ ones do -
-    // Larry to confirm https://s27.myradiostream.com/15446/stats?json=1
-    // returns JSON with a "songtitle" field. Known feed quirks: some entries
-    // are file labels or repeat themselves ("ACTO2 - ACTO2"), and talk
-    // entries end in a date; shown as the station sends them.
+    // Added 2026-11-28 as a SHOUTcast live feed; moved to the station's own
+    // published schedule 2026-12-31. KCZN 105.9 LPFM, an outreach of Calvary
+    // Chapel McAllen Metro. The SHOUTcast server (MyRadioStream s27, port
+    // 15446) answers /stats?json=1 correctly but its `songtitle` was empty
+    // (the source had just reconnected), and the station's OWN website does
+    // not use that feed either: its "On the air now / Next on air" box is
+    // worked out in the visitor's browser from https://kczncitizenradio.org/
+    // js/schedule.js (no now-playing requests at all). So this uses a copy of
+    // that file - see src/radioSchedules/kczn.js (Central time). Earlier
+    // setup, in case the live feed is ever wanted again: provider
+    // 'shoutcast', host 's27.myradiostream.com/15446'. The station's live
+    // titles look like "<Host> - Chapter & Verse 11-27-2026".
     id: 'kczn',
     displayName: 'KCZN',
     cityState: 'McAllen, TX',
     homePage: 'https://kczncitizenradio.org/',
-    provider: 'shoutcast',
-    host: 's27.myradiostream.com/15446',
+    provider: 'publishedschedule',
+    schedule: KCZN_SCHEDULE,
     streamUrl: 'https://s27.myradiostream.com/15446/listen.mp3'
   },
   {

@@ -1076,7 +1076,7 @@ config with an `icehls` entry (this mechanism, not gated).
   path on a Shoutcast proxy just serves the raw audio stream back, not an
   error, which can be misleading (it "works" in a browser, just not usefully).
 
-**Stations currently configured:** WLEB, WLXM, KCZN.
+**Stations currently configured:** WLEB, WLXM. (KCZN moved to the `publishedschedule` provider 2026-12-31 - see the UPDATE under its entry below and radio-station-published-schedule-notes.md.)
 **KCZN (McAllen, TX / Calvary Chapel McAllen Metro)** - added 2026-11-28 with
 `host: 's27.myradiostream.com/15446'`, stream
 `https://s27.myradiostream.com/15446/listen.mp3`. A third hosting pattern:
@@ -1094,6 +1094,9 @@ entries end in a date. The site also publishes a weekly schedule
 (kczncitizenradio.org/show-schedule/, Central time, no host names kept here)
 but its weekend table stops at 4:30 am - not needed while the live feed works,
 but a fallback if the feed ever goes stale.
+**UPDATE 2026-12-31 (KCZN, later the same day): MOVED OFF THIS PROVIDER.** The station's own website does not use the SHOUTcast feed; it computes its on-air box in the browser from https://kczncitizenradio.org/js/schedule.js, so KCZN now uses a copy of that schedule (publishedschedule). Details in radio-station-published-schedule-notes.md. The earlier note follows for the record.
+
+**UPDATE 2026-12-31 (KCZN, earlier):** `https://s27.myradiostream.com/15446/stats?json=1` (the exact address the Worker builds) is confirmed to answer HTTP 200 with the usual JSON (Larry's own check, and a second fetch). At that moment `songtitle` was empty while `streamuptime` was only ~2-4 minutes, i.e. the station's source had just (re)connected and had not sent a title yet, so the ticker showed the plain "Live" label. An empty title is not an error; re-check after the next program change. If it stays empty for an hour or more while on air, the station is not sending titles at the moment - the fallback is the published weekly schedule (kczncitizenradio.org/show-schedule/, Central time).
 
 
 **WLXM (Lexington, SC / Calvary Chapel Lexington)** confirms the shared-
